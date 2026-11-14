@@ -1,5 +1,20 @@
 const colors = { temp:'#e04444', feels:'#ad5bb8', dew:'#6ca653', precip:'#4faee4', humidity:'#b0b94f', cloud:'#c8c8c8', pressure:'#f4f4f4', wind:'#3d78d4' };
-const fmtDay = s => new Date(s).toLocaleDateString(undefined,{weekday:'short',month:'numeric',day:'numeric'}).replace(',', '');
+// Open-Meteo returns daily dates as calendar values (YYYY-MM-DD), not
+// instants in time. Parsing those strings with Date treats them as midnight
+// UTC, which moves them to the previous evening in North American timezones.
+// Format date-only values in UTC so the calendar day cannot shift.
+const fmtDay = value => {
+  const text = String(value ?? '');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    const [year, month, day] = text.split('-').map(Number);
+    return new Intl.DateTimeFormat(undefined, {
+      weekday: 'short', month: 'numeric', day: 'numeric', timeZone: 'UTC'
+    }).format(new Date(Date.UTC(year, month - 1, day))).replace(',', '');
+  }
+  return new Date(value).toLocaleDateString(undefined, {
+    weekday: 'short', month: 'numeric', day: 'numeric'
+  }).replace(',', '');
+};
 const fmtTime = s => new Date(s).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const weatherText = code => ({0:'Clear',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Rime fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',71:'Light snow',73:'Snow',75:'Heavy snow',80:'Rain showers',81:'Rain showers',82:'Heavy showers',95:'Thunderstorm'})[code] || '—';
 window.weatherText = weatherText;
