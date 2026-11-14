@@ -222,6 +222,15 @@ function drawChart(canvas, title, series, hourly, daily) {
   ctx.fillStyle='#141618';ctx.fillRect(0,0,w,h);
   const bands = SolarChart.generateDayNightBands(daily, hourly.time, {timeZone: hourly.timezone, width:plotWidth});
   bands.filter(b=>b.type==='day').forEach(b=>{ctx.fillStyle='rgba(255,255,255,.055)';ctx.fillRect(plotLeft+b.startX,0,b.endX-b.startX,h);});
+  const start = SolarChart.toEpoch(hourly.time[0], hourly.timezone);
+  const end = SolarChart.toEpoch(hourly.time[n-1], hourly.timezone);
+  const now = Date.now();
+  const nowRatio = Number.isFinite(start) && Number.isFinite(end) && end > start ? (now - start) / (end - start) : NaN;
+  const nowX = Number.isFinite(nowRatio) ? plotLeft + Math.max(0, Math.min(1, nowRatio)) * plotWidth : NaN;
+  if (Number.isFinite(nowX) && now >= start) {
+    ctx.fillStyle='rgba(169,175,180,.14)';
+    ctx.fillRect(plotLeft,0,Math.max(0, nowX-plotLeft),h);
+  }
   ctx.strokeStyle='#34383b';ctx.lineWidth=1; ctx.font='12px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';ctx.fillStyle='#a9afb4';ctx.textAlign='right';
   for(let j=0;j<=4;j++){let yy=plotTop+j*plotHeight/4;ctx.beginPath();ctx.moveTo(plotLeft,yy+.5);ctx.lineTo(w,yy+.5);ctx.stroke();let value=max-(max-min)*j/4;const label=max<=2?value.toFixed(1):Math.round(value);ctx.fillText(label,plotLeft-8,yy+4);}
   const temperatureValues = title==='Temperature' ? series[0]?.values || [] : [];
@@ -238,8 +247,6 @@ function drawChart(canvas, title, series, hourly, daily) {
     ctx.stroke();
     ctx.restore();
   }
-  const start = SolarChart.toEpoch(hourly.time[0], hourly.timezone);
-  const end = SolarChart.toEpoch(hourly.time[n-1], hourly.timezone);
   daily.time.forEach(day=>{let ix=plotLeft+(SolarChart.toEpoch(day, daily.timezone)-start)/(end-start)*plotWidth;ctx.strokeStyle='#3c4145';ctx.beginPath();ctx.moveTo(ix,0);ctx.lineTo(ix,h);ctx.stroke();});
   series.forEach(s=>{
     const points=s.values.map((v,i)=>Number.isFinite(v)?[x(i),y(v)]:null).filter(Boolean);
@@ -258,6 +265,16 @@ function drawChart(canvas, title, series, hourly, daily) {
     ctx.stroke();
     if(s.wind){ctx.fillStyle=s.color;ctx.strokeStyle=s.color;ctx.lineWidth=2.4;for(let i=6;i<s.values.length;i+=6){let px=x(i),py=y(s.values[i]),a=(Number(s.directions?.[i]||0)-90)*Math.PI/180;const ux=Math.cos(a),uy=Math.sin(a),vx=-uy,vy=ux;ctx.beginPath();ctx.moveTo(px-ux*9.6,py-uy*9.6);ctx.lineTo(px+ux*1.2,py+uy*1.2);ctx.stroke();ctx.beginPath();ctx.moveTo(px+ux*12,py+uy*12);ctx.lineTo(px+ux*1.2+vx*5.4,py+uy*1.2+vy*5.4);ctx.lineTo(px+ux*1.2-vx*5.4,py+uy*1.2-vy*5.4);ctx.closePath();ctx.fill();}}
   });
+  if (Number.isFinite(nowX)) {
+    ctx.save();
+    ctx.strokeStyle='#e2e6e9';
+    ctx.lineWidth=1.25;
+    ctx.beginPath();
+    ctx.moveTo(Math.round(nowX)+.5,0);
+    ctx.lineTo(Math.round(nowX)+.5,h);
+    ctx.stroke();
+    ctx.restore();
+  }
   tooltipGroup.attach({canvas, hourly, series, tooltip:tip, plotLeft, plotRight, plotTop, plotBottom, plotMin:min, plotMax:max, formatTimestamp:value=>new Date(value).toLocaleTimeString([], {hour:'numeric'}), crosshairColor:'rgba(255,255,255,.85)', crosshairDash:[]});
   bindChartHover(wrap, canvas, hourly);
 }
