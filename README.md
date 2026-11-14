@@ -1,0 +1,84 @@
+# Local Weather Dashboard
+
+A private, containerized weather dashboard for a selected location. It presents a Weather Underground-inspired 10-day forecast using public Open-Meteo data, with synchronized interactive charts, moon information, modeled tides where available, and a RainViewer radar view.
+
+The project is intentionally local and personal-use oriented. It does not use Weather Underground premium data or API keys.
+
+## Features
+
+- 10-day forecast cards with WU-style weather icons, temperatures, conditions, precipitation, sunrise, and sunset.
+- Temperature, moisture/cloud cover, precipitation probability, precipitation total, wind speed, and tide-height charts.
+- Shared crosshair and synchronized tooltips across charts, with collision-aware value badges.
+- Day/night shading aligned across the forecast and chart areas.
+- Moon phase cards with dates, phase icons, moonrise, and moonset.
+- Tide chart and tide events only when the marine response contains usable data; inland locations hide the tide chart.
+- Forecast/Radar tabs with an interactive radar map.
+- Radar playback with Play/Pause, 0.5×/1×/2×/4× speed, timeline scrubbing, and smooth frame crossfades.
+- URL-persistent locations using Open-Meteo/GeoNames-style numeric IDs, for example `/?id=4947597`.
+- Automatic refresh choices: 30 minutes, 1 hour, 2 hours, 4 hours, 6 hours, or 12 hours.
+
+## Quick start
+
+Requirements: Docker Desktop with Compose.
+
+```sh
+docker compose up -d --build
+```
+
+Open [http://localhost:8787](http://localhost:8787).
+
+Stop the service with:
+
+```sh
+docker compose down
+```
+
+The default location is Plymouth Municipal Airport, configured in `docker-compose.yml`.
+
+## Choose a location
+
+Use the search box in the page, or open a location directly by numeric ID:
+
+```text
+http://localhost:8787/?id=4947597
+```
+
+The selected location is also stored in browser local storage. A new search updates the address bar so the location can be bookmarked or shared locally.
+
+## Data sources
+
+- Forecast and astronomy: [Open-Meteo Weather Forecast API](https://open-meteo.com/en/docs).
+- Modeled marine sea level/tides: [Open-Meteo Marine Weather API](https://open-meteo.com/en/docs/marine-weather-api). Values are approximate and not for navigation.
+- Radar frames: [RainViewer Weather Maps API](https://www.rainviewer.com/api/weather-maps-api.html). The free public API is used for personal use and is attributed in the UI.
+- Base map: OpenStreetMap tiles with visible attribution.
+- Map controls: Leaflet 1.9.4, loaded from the official CDN reference with Subresource Integrity.
+
+## Configuration
+
+Edit the environment values in `docker-compose.yml` to change the startup default:
+
+| Variable | Purpose |
+| --- | --- |
+| `WEATHER_LAT` | Default latitude |
+| `WEATHER_LON` | Default longitude |
+| `WEATHER_NAME` | Default display name |
+| `WEATHER_TZ` | IANA timezone, such as `America/New_York` |
+
+The dashboard does not require an API key. Forecast and marine responses are cached server-side for ten minutes; browser assets and API responses are served with no-cache headers so local UI changes appear after refresh.
+
+## Development checks
+
+Run these before committing:
+
+```sh
+python3 -m py_compile app.py
+node --check static/app.js
+node --check static/tooltips.js
+docker compose up -d --build
+```
+
+Then verify the page at `http://localhost:8787`, switch locations, open Radar, test playback, and confirm that inland locations hide Tide height.
+
+## Project layout
+
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the request flow and front-end responsibilities, and [`docs/OPERATIONS.md`](docs/OPERATIONS.md) for deployment and troubleshooting.

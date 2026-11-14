@@ -1,0 +1,58 @@
+# Operations and redeployment
+
+## Start or redeploy
+
+From the repository root:
+
+```sh
+docker compose up -d --build
+```
+
+The service listens on port `8787`. To use a different host port, change the left side of the port mapping in `docker-compose.yml`.
+
+## Stop and inspect
+
+```sh
+docker compose ps
+docker compose logs --tail=100 weather
+docker compose down
+```
+
+The service is configured with `restart: unless-stopped`.
+
+## Validation checklist
+
+1. Open `http://localhost:8787`.
+2. Confirm the default location loads and the page title ends in `Weather`.
+3. Search for another location and verify the URL changes to `?id=...`.
+4. Switch between Forecast and Radar.
+5. In Radar, verify the map is centered on the selected location, the latest frame loads, the slider works, and Play/Pause and speed changes work.
+6. Test an inland location such as San Antonio and confirm Tide height is absent.
+7. Return to Plymouth or another coastal location and confirm the tide chart appears.
+8. Hover each chart and verify the crosshair and units in the tooltips.
+
+## Common problems
+
+### Radar appears as scattered or oversized tiles
+
+Leaflet CSS must load before the map initializes. Check the browser network console for the Leaflet stylesheet and confirm the official integrity hash in `static/index.html`. Then reload after rebuilding:
+
+```sh
+docker compose up -d --build
+```
+
+### Radar does not animate
+
+The free RainViewer feed supplies recent past frames only. Check that `https://api.rainviewer.com/public/weather-maps.json` returns a JSON response with `radar.past`. A temporary provider outage should leave the base map usable.
+
+### Tide chart appears for an inland location
+
+Check that missing marine values remain `null`/`NaN` in `static/app.js`. Do not use `Number(null)` when checking marine samples; JavaScript converts `null` to zero.
+
+### Browser appears to show old styling
+
+The server sends no-cache headers and the assets use versioned query strings. Rebuild the container and use a hard reload (`Cmd+Shift+R` on macOS).
+
+## External-service notes
+
+This dashboard depends on public services at runtime. Open-Meteo supplies forecast and marine data; RainViewer supplies radar metadata and tiles; OpenStreetMap supplies base tiles; and Leaflet is loaded from a CDN. These services can change availability or response details, so preserve graceful failure behavior when modifying the integrations.

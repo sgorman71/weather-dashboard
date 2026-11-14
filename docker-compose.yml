@@ -1,0 +1,11 @@
+services:
+  weather:
+    build: .
+    ports:
+      - "8787:8787"
+    environment:
+      WEATHER_LAT: "41.952"
+      WEATHER_LON: "-70.654"
+      WEATHER_NAME: "Plymouth Municipal Airport"
+      WEATHER_TZ: "America/New_York"
+    restart: unless-stopped

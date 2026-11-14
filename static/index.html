@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weather Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='13' fill='%23ffc247'/%3E%3Cg stroke='%23ff8b3d' stroke-width='5' stroke-linecap='round'%3E%3Cpath d='M32 5v9M32 50v9M5 32h9M50 32h9M13 13l6 6M45 45l6 6M51 13l-6 6M19 45l-6 6'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css?v=20261114-radar-smooth1">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div><div class="eyebrow">LOCAL FORECAST</div><h1 id="location">Loading…</h1><form id="location-form" class="location-form"><input id="location-search" type="search" placeholder="Change location" autocomplete="off"><button type="submit">Search</button><div id="location-results" class="location-results"></div></form></div>
+      <div class="meta">
+        <span id="updated">Fetching forecast</span>
+        <label class="refresh-interval" for="refresh-interval">
+          <span>Refresh</span>
+          <select id="refresh-interval" name="refresh-interval" aria-label="Refresh interval">
+            <option value="30m">30 min</option>
+            <option value="1hr" selected>1 hr</option>
+            <option value="2hr">2 hr</option>
+            <option value="4hr">4 hr</option>
+            <option value="6hr">6 hr</option>
+            <option value="12hr">12 hr</option>
+          </select>
+        </label>
+        <button id="refresh" type="button">Refresh now</button>
+      </div>
+    </header>
+    <nav class="view-tabs" aria-label="Dashboard views">
+      <button type="button" class="view-tab active" data-view="forecast-view">Forecast</button>
+      <button type="button" class="view-tab" data-view="radar-view">Radar</button>
+    </nav>
+    <div id="forecast-view" class="view-panel active">
+      <section id="days" class="days"></section>
+      <section id="charts" class="charts"></section>
+      <section id="astronomy" class="astronomy"></section>
+    </div>
+    <section id="radar-view" class="view-panel radar-panel" hidden>
+      <div class="radar-card">
+        <div class="radar-controls" aria-label="Radar animation controls">
+          <button id="radar-play" type="button">Play</button>
+          <label for="radar-speed">Speed</label>
+          <select id="radar-speed" aria-label="Radar playback speed">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+          </select>
+          <input id="radar-slider" type="range" min="0" max="0" value="0" step="1" aria-label="Radar time">
+          <span id="radar-time">—</span>
+        </div>
+        <div id="radar-map" class="radar-map" aria-label="Weather radar map"></div>
+        <div class="radar-attribution">Radar data by <a href="https://www.rainviewer.com/" target="_blank" rel="noreferrer">RainViewer</a>; base map © OpenStreetMap contributors</div>
+      </div>
+    </section>
+    <footer><span id="source"></span><span>Forecast data is cached locally for 10 minutes.</span></footer>
+  </main>
+  <script src="/icons.js"></script>
+  <script src="/solar.js"></script>
+  <script src="/tooltips.js?v=20261113-hover-regression10"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+  <script src="/app.js?v=20261114-radar-smooth1"></script>
+</body>
+</html>
