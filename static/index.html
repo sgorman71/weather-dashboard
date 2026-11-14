@@ -52,6 +52,19 @@
           <span id="radar-time">—</span>
         </div>
         <div id="radar-map" class="radar-map" aria-label="Weather radar map"></div>
+        <div class="radar-legend" aria-label="Radar intensity legend">
+          <div class="radar-legend-row">
+            <span class="radar-legend-label">Rain intensity</span>
+            <div class="radar-legend-scale radar-rain-scale" aria-hidden="true"></div>
+            <div class="radar-legend-ticks"><span>Light</span><span>Moderate</span><span>Heavy</span><span>Extreme</span></div>
+          </div>
+          <div class="radar-legend-row">
+            <span class="radar-legend-label">Snow intensity</span>
+            <div class="radar-legend-scale radar-snow-scale" aria-hidden="true"></div>
+            <div class="radar-legend-ticks"><span>Light</span><span>Moderate</span><span>Heavy</span><span>Extreme</span></div>
+          </div>
+          <p class="radar-legend-note">Colors indicate radar reflectivity and intensity. Snow colors are shown separately when the radar source identifies them; they do not guarantee precipitation type at the ground.</p>
+        </div>
         <div class="radar-attribution">Radar data by <a href="https://www.rainviewer.com/" target="_blank" rel="noreferrer">RainViewer</a>; base map © OpenStreetMap contributors</div>
       </div>
     </section>

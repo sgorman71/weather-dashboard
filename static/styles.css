@@ -26,6 +26,14 @@ h1 { margin:5px 0 0; font-size:27px; }
 .radar-controls input[type="range"] { flex:1; accent-color:var(--accent); }
 .radar-controls span { min-width:78px; color:var(--muted); font-size:12px; text-align:right; }
 .radar-map { height:744px; min-height:432px; background:#202326; }
+.radar-legend { padding:12px 14px 10px; background:#1b1e20; border-top:1px solid #34383b; color:var(--muted); font-size:11px; }
+.radar-legend-row { display:grid; grid-template-columns:110px minmax(180px, 1fr); gap:6px 10px; align-items:center; max-width:760px; margin:0 auto 9px; }
+.radar-legend-label { color:#e5e8ea; font-weight:600; font-size:12px; }
+.radar-legend-scale { height:12px; border-radius:3px; border:1px solid rgba(255,255,255,.2); }
+.radar-rain-scale { background:linear-gradient(90deg, #827b69 0%, #88ddee 17%, #0077aa 34%, #005588 50%, #ffee00 67%, #ff9f00 82%, #ff4400 92%, #ff55aa 100%); }
+.radar-snow-scale { background:linear-gradient(90deg, #c7ffff 0%, #88ddee 28%, #6cd1eb 50%, #00a3e0 72%, #ffffff 100%); }
+.radar-legend-ticks { grid-column:2; display:flex; justify-content:space-between; color:#a9afb4; }
+.radar-legend-note { max-width:760px; margin:3px auto 0; color:#92999e; line-height:1.35; }
 .radar-attribution { padding:7px 10px; color:var(--muted); font-size:11px; }
 .radar-attribution a { color:var(--accent); }
 .leaflet-container { font:inherit; }
