@@ -185,7 +185,7 @@ async function updateRadar(location) {
   if (!location || !window.L) return;
   const center = [Number(location.latitude), Number(location.longitude)];
   if (!radarMap) {
-    radarMap = L.map('radar-map').setView(center, 7);
+    radarMap = L.map('radar-map').setView(center, 8);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap contributors'}).addTo(radarMap);
   } else {
     radarMap.setView(center, Math.max(radarMap.getZoom(), 7));
