@@ -4,6 +4,28 @@ A private, containerized weather dashboard for a selected location. It presents 
 
 The project is intentionally local and personal-use oriented. It does not use Weather Underground premium data or API keys.
 
+## Screenshots
+
+These examples use San Francisco, California (`?id=5391959`) and show the responsive dashboard at a wide desktop viewport.
+
+### Forecast overview
+
+![San Francisco forecast overview](docs/images/san-francisco-forecast-overview.png)
+
+The overview shows the location controls, 10-day forecast cards, aligned day/night chart bands, synchronized graphs, and moon phase row.
+
+### Forecast charts
+
+![San Francisco forecast charts](docs/images/san-francisco-forecast-charts.png)
+
+The chart view includes precipitation probability and totals, wind-speed direction arrows, tide height in feet where available, and the moon phase cards below the charts.
+
+### Radar
+
+![San Francisco radar view](docs/images/san-francisco-radar.png)
+
+The Radar tab provides recent RainViewer frames, playback controls, speed selection, timeline scrubbing, a local map, and intensity legends for rain and snow.
+
 ## Features
 
 - 10-day forecast cards with WU-style weather icons, temperatures, conditions, precipitation, sunrise, and sunset.
