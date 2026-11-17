@@ -299,6 +299,22 @@ function drawChart(canvas, title, series, hourly, daily) {
     ctx.restore();
   }
   daily.time.forEach(day=>{let ix=plotLeft+(SolarChart.toEpoch(day, daily.timezone)-start)/(end-start)*plotWidth;ctx.strokeStyle='#3c4145';ctx.beginPath();ctx.moveTo(ix,0);ctx.lineTo(ix,h);ctx.stroke();});
+  const tracePoints = (context, points, smooth) => {
+    if (!points.length) return;
+    context.moveTo(points[0][0], points[0][1]);
+    if (!smooth || points.length < 3) {
+      points.slice(1).forEach(([px, py]) => context.lineTo(px, py));
+      return;
+    }
+    for (let i = 1; i < points.length - 1; i += 1) {
+      const [cx, cy] = points[i];
+      const [nx, ny] = points[i + 1];
+      context.quadraticCurveTo(cx, cy, (cx + nx) / 2, (cy + ny) / 2);
+    }
+    const previous = points[points.length - 2];
+    const last = points[points.length - 1];
+    context.quadraticCurveTo(previous[0], previous[1], last[0], last[1]);
+  };
   series.forEach(s=>{
     const points=s.values.map((v,i)=>Number.isFinite(v)?[x(i),y(v)]:null).filter(Boolean);
     if(!points.length)return;
@@ -307,12 +323,12 @@ function drawChart(canvas, title, series, hourly, daily) {
       ctx.beginPath();
       const fillValue = s.fillTo === 'bottom' ? plotTop + plotHeight : y(s.fillTo ?? 0);
       ctx.moveTo(points[0][0], fillValue);
-      points.forEach(([px,py])=>ctx.lineTo(px,py));
+      tracePoints(ctx, points, s.smooth);
       ctx.lineTo(points[points.length-1][0], fillValue);
       ctx.closePath(); ctx.fill();
     }
     ctx.strokeStyle=s.color;ctx.lineWidth=2;ctx.beginPath();
-    points.forEach(([px,py],i)=>i?ctx.lineTo(px,py):ctx.moveTo(px,py));
+    tracePoints(ctx, points, s.smooth);
     ctx.stroke();
     if(s.wind){ctx.fillStyle=s.color;ctx.strokeStyle=s.color;ctx.lineWidth=2.4;for(let i=6;i<s.values.length;i+=6){let px=x(i),py=y(s.values[i]),a=(Number(s.directions?.[i]||0)-90)*Math.PI/180;const ux=Math.cos(a),uy=Math.sin(a),vx=-uy,vy=ux;ctx.beginPath();ctx.moveTo(px-ux*9.6,py-uy*9.6);ctx.lineTo(px+ux*1.2,py+uy*1.2);ctx.stroke();ctx.beginPath();ctx.moveTo(px+ux*12,py+uy*12);ctx.lineTo(px+ux*1.2+vx*5.4,py+uy*1.2+vy*5.4);ctx.lineTo(px+ux*1.2-vx*5.4,py+uy*1.2-vy*5.4);ctx.closePath();ctx.fill();}}
   });
@@ -373,8 +389,8 @@ async function load(location=activeLocation) {
   tooltipGroup = WUChartTooltips.createSynchronizedTooltips();
   addChart('Temperature', [{name:'Temp',legend:'Temperature (°F)',color:colors.temp,unit:' °F',values:h.temperature_2m},{name:'Feels like',legend:'Feels Like (°F)',color:colors.feels,unit:' °F',values:h.apparent_temperature},{name:'Dew point',legend:'Dew Point (°F)',color:colors.dew,unit:' °F',values:h.dew_point_2m}],h,d);
   addChart('Moisture & cloud cover', [{name:'Humidity',legend:'Humidity %',color:colors.humidity,unit:'%',values:h.relative_humidity_2m},{name:'Cloud',legend:'Cloud Cover %',color:colors.cloud,unit:'%',fill:'rgba(200,200,200,.42)',values:h.cloud_cover},{name:'Pressure',legend:'Pressure (in)',color:colors.pressure,unit:' in',values:h.pressure_msl.map(value=>Number(value)*0.02952998)}],h,d);
-  addChart('Precipitation probability', [{name:'Chance',legend:'Chance of Precipitation %',color:colors.precip,unit:'%',fill:'rgba(61,120,212,.42)',values:h.precipitation_probability}],h,d);
-  addChart('Precipitation', [{name:'Precip total',legend:'Precip Total (in)',color:'#2f64b7',unit:' in',decimals:2,fill:'rgba(47,100,183,.48)',values:h.precipitation},{name:'Liquid',legend:'Hourly Liquid Precip (in)',color:'#6ca653',unit:' in',decimals:2,fill:'rgba(108,166,83,.24)',values:h.rain||[]}],h,d);
+  addChart('Precipitation probability', [{name:'Chance',legend:'Chance of Precipitation %',color:colors.precip,unit:'%',fill:'rgba(61,120,212,.42)',smooth:true,values:h.precipitation_probability}],h,d);
+  addChart('Precipitation', [{name:'Precip total',legend:'Precip Total (in)',color:'#2f64b7',unit:' in',decimals:2,fill:'rgba(47,100,183,.48)',smooth:true,values:h.precipitation},{name:'Liquid',legend:'Hourly Liquid Precip (in)',color:'#6ca653',unit:' in',decimals:2,fill:'rgba(108,166,83,.24)',smooth:true,values:h.rain||[]}],h,d);
   addChart('Wind speed', [{name:'Wind',legend:'Wind Speed (mph)',color:colors.wind,values:h.wind_speed_10m,directions:h.wind_direction_10m,wind:true,formatValue:(v,i)=>{const direction=windDirection(h.wind_direction_10m?.[i]);return `${Number(v).toFixed(0)} mph${direction ? ` ${direction}` : ''}`;}}],h,d);
   const marineTimes = marine?.hourly?.time || [], marineHeights = marine?.hourly?.sea_level_height_msl || [];
   const marineByEpoch = new Map(marineTimes.map((time,index)=>[new Date(time).getTime(), marineHeights[index] == null ? NaN : Number(marineHeights[index])]));
