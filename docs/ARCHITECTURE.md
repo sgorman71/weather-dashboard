@@ -49,7 +49,7 @@ All charts use the same hourly timestamps and plot margins. Forecast and moon ro
 - Tick intervals use readable 1/2/2.5/5-style steps scaled by powers of ten.
 - Decimal precision is derived from the tick interval, so small precipitation values retain enough places to remain distinct.
 - The calculated range is shared by plotted values, Y-axis gridlines, the freezing-line test, and tooltip coordinate mapping.
-- The precipitation probability and precipitation charts use quadratic visual smoothing between hourly samples; tooltip values remain the original hourly values.
+- The precipitation probability and precipitation charts use cubic spline visual smoothing between hourly samples; tooltip values remain the original hourly values.
 - Precipitation and hourly liquid precipitation tooltips use two decimal places in inches, matching the small-value data shown by the chart.
 - The pointer crosshair is a dedicated explicitly stacked DOM overlay in medium grey, above the chart-data canvas and below the HTML tooltip badges. The chart wrapper is isolated so browser compositing cannot hide the line.
 
