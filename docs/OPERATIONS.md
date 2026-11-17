@@ -32,6 +32,7 @@ The service is configured with `restart: unless-stopped`.
 8. Hover each chart and verify the crosshair and units in the tooltips.
 9. Check a location with small precipitation values and confirm adjacent Y-axis labels remain distinct (for example, `0.00`, `0.03`, `0.06`, `0.09`, `0.12`).
 10. Check larger precipitation and wind ranges, positive/negative tide values, and temperatures spanning 32°F; verify the scale, units, freezing line, and tooltip positions remain correct.
+11. Hover precipitation totals and confirm inch values retain two decimals, including `0.00 in` and `0.10 in`.
 
 ## Common problems
 
