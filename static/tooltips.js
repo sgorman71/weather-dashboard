@@ -133,6 +133,22 @@
     return tooltip;
   }
 
+  function ensureCrosshair(canvas) {
+    const parent = canvas.parentElement;
+    let crosshair = parent && parent.querySelector('[data-wu-tooltip-crosshair]');
+    if (!crosshair && parent) {
+      crosshair = document.createElement('div');
+      crosshair.dataset.wuTooltipCrosshair = 'true';
+      Object.assign(crosshair.style, {
+        position: 'absolute', top: '0', bottom: '0', left: '0', width: '2px',
+        background: '#8f969c', pointerEvents: 'none', display: 'none', zIndex: '2',
+        transform: 'translateX(-1px)'
+      });
+      parent.appendChild(crosshair);
+    }
+    return crosshair;
+  }
+
   function createSynchronizedTooltips(options) {
     const settings = options || {};
     const charts = new Set();
@@ -182,6 +198,7 @@
 
     const overlay = ensureOverlay(canvas);
     const tooltip = createTooltipElement(canvas, settings.tooltip);
+    const crosshair = ensureCrosshair(canvas);
     const context = overlay.getContext('2d');
     const group = settings.group;
     let currentIndex = null;
@@ -196,32 +213,34 @@
       return { width: rect.width, height: rect.height };
     }
 
-    function draw(index) {
+    function draw(index, source) {
       if (destroyed) return;
       const { width, height } = sizeOverlay();
       context.clearRect(0, 0, width, height);
-      if (index === null || index < 0 || index >= times.length) return;
+      if (index === null || index < 0 || index >= times.length) {
+        if (crosshair) crosshair.style.display = 'none';
+        return;
+      }
       const plotLeft = settings.plotLeft || 0;
       const plotWidth = width - plotLeft - (settings.plotRight || 0);
       const plotTop = settings.plotTop || 0;
       const plotBottom = settings.plotBottom || 0;
       const plotHeight = Math.max(1, height - plotTop - plotBottom);
-      const x = times.length === 1 ? plotLeft + plotWidth / 2 : plotLeft + (index / (times.length - 1)) * plotWidth;
-      context.save();
-      context.globalCompositeOperation = 'source-over';
-      context.strokeStyle = settings.crosshairColor || '#8f969c';
-      context.lineWidth = settings.crosshairWidth || 2;
-      context.setLineDash(settings.crosshairDash || [4, 3]);
-      context.beginPath();
-      context.moveTo(Math.round(x) + 0.5, 0);
-      context.lineTo(Math.round(x) + 0.5, height);
-      context.stroke();
-      context.restore();
+      const canvasRect = canvas.getBoundingClientRect();
+      const indexedX = times.length === 1 ? plotLeft + plotWidth / 2 : plotLeft + (index / (times.length - 1)) * plotWidth;
+      // Keep the crosshair under the actual pointer. Values remain snapped to
+      // the nearest hourly sample, but the guide must follow the cursor pixel.
+      const pointerX = source && source.clientX !== undefined ? source.clientX - canvasRect.left : indexedX;
+      const x = Math.max(plotLeft, Math.min(plotLeft + plotWidth, pointerX));
+      if (crosshair) {
+        crosshair.style.left = `${x}px`;
+        crosshair.style.display = 'block';
+      }
     }
 
     function setTooltipIndex(index, source) {
       currentIndex = index;
-      draw(index);
+      draw(index, source);
       if (!tooltip || index === null || index < 0 || index >= times.length) {
         if (tooltip) tooltip.style.display = 'none';
         return;
@@ -354,6 +373,7 @@
         window.removeEventListener('pointerdown', captureMove, true);
         window.removeEventListener('resize', resize);
         overlay.remove();
+        if (crosshair) crosshair.remove();
         if (tooltip && tooltip.dataset.wuTooltip === 'true') tooltip.remove();
       }
     };

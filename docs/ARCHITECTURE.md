@@ -50,7 +50,7 @@ All charts use the same hourly timestamps and plot margins. Forecast and moon ro
 - Decimal precision is derived from the tick interval, so small precipitation values retain enough places to remain distinct.
 - The calculated range is shared by plotted values, Y-axis gridlines, the freezing-line test, and tooltip coordinate mapping.
 - Precipitation and hourly liquid precipitation tooltips use two decimal places in inches, matching the small-value data shown by the chart.
-- The pointer crosshair is drawn on an explicitly stacked transparent hover overlay in medium grey, above the chart-data canvas and below the HTML tooltip badges. The overlay and data canvas are isolated in the chart wrapper so browser compositing cannot hide the line.
+- The pointer crosshair is a dedicated explicitly stacked DOM overlay in medium grey, above the chart-data canvas and below the HTML tooltip badges. The chart wrapper is isolated so browser compositing cannot hide the line.
 
 The tide chart maps marine hourly timestamps to forecast hourly timestamps. It converts heights to feet before rendering, fills to the chart baseline, and participates in synchronized tooltips. If no usable tide samples exist, the chart is not added to the DOM.
 
