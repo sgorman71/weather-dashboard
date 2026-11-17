@@ -30,6 +30,8 @@ The service is configured with `restart: unless-stopped`.
 6. Test an inland location such as San Antonio and confirm Tide height is absent.
 7. Return to Plymouth or another coastal location and confirm the tide chart appears.
 8. Hover each chart and verify the crosshair and units in the tooltips.
+9. Check a location with small precipitation values and confirm adjacent Y-axis labels remain distinct (for example, `0.00`, `0.03`, `0.06`, `0.09`, `0.12`).
+10. Check larger precipitation and wind ranges, positive/negative tide values, and temperatures spanning 32°F; verify the scale, units, freezing line, and tooltip positions remain correct.
 
 ## Common problems
 
@@ -52,6 +54,10 @@ Check that missing marine values remain `null`/`NaN` in `static/app.js`. Do not 
 ### Browser appears to show old styling
 
 The server sends no-cache headers and the assets use versioned query strings. Rebuild the container and use a hard reload (`Cmd+Shift+R` on macOS).
+
+### Y-axis labels repeat or lose useful precision
+
+Chart axes are intentionally data-aware. `chartAxis()` selects a readable tick interval and derives decimal precision from that interval. If labels repeat, inspect the helper and confirm the same returned `min`, `max`, `step`, and `precision` are being used for gridlines, labels, and tooltip mapping. Do not restore a global formatter based only on the chart maximum; small inch values require finer precision than temperature or wind values.
 
 ## External-service notes
 

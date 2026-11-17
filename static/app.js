@@ -204,20 +204,71 @@ async function updateRadar(location) {
   }
 }
 
+function niceAxisStep(value) {
+  const target = Math.max(Number(value) || 0, Number.EPSILON);
+  const exponent = Math.floor(Math.log10(target));
+  const magnitude = 10 ** exponent;
+  const fraction = target / magnitude;
+  const factor = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 2.5 ? 2.5 : fraction <= 5 ? 5 : 10;
+  return factor * magnitude;
+}
+
+function axisPrecision(step) {
+  for (let precision = 0; precision <= 4; precision++) {
+    const scaled = step * 10 ** precision;
+    if (Math.abs(scaled - Math.round(scaled)) < 1e-8) return precision;
+  }
+  return 4;
+}
+
+function formatAxisValue(value, precision) {
+  const threshold = 0.5 * 10 ** -precision;
+  const normalized = Math.abs(value) < threshold ? 0 : value;
+  return normalized.toFixed(precision);
+}
+
+// Axis ranges and label precision are calculated together. Fixed percentage
+// charts keep 0-100; zero-based charts preserve zero with data-based headroom;
+// all other charts use a readable range and nice tick interval. The same
+// min/max values are then used by both canvas rendering and tooltip mapping.
+function chartAxis(series, title) {
+  const values = series.flatMap(item => item.values).filter(Number.isFinite);
+  if (!values.length) return {min:0, max:1, step:.25, count:4, precision:2};
+  const observedMin = Math.min(...values);
+  const observedMax = Math.max(...values);
+  const fixedRanges = {'Moisture & cloud cover':[0,100], 'Precipitation probability':[0,100]};
+  if (fixedRanges[title]) {
+    const [min, max] = fixedRanges[title];
+    return {min, max, step:(max - min) / 4, count:4, precision:0};
+  }
+
+  const zeroBased = title === 'Precipitation' || title === 'Wind speed';
+  let lower = observedMin;
+  let upper = observedMax;
+  if (zeroBased) {
+    lower = 0;
+    upper = Math.max(0, observedMax);
+    if (upper === 0) upper = 1;
+    else upper *= 1.12;
+  } else {
+    const padding = (observedMax - observedMin || 1) * .12;
+    lower -= padding;
+    upper += padding;
+  }
+
+  const step = niceAxisStep((upper - lower) / 4);
+  const min = zeroBased ? 0 : Math.floor(lower / step) * step;
+  const max = Math.max(min + step, Math.ceil(upper / step) * step);
+  const count = Math.max(1, Math.round((max - min) / step));
+  return {min, max, step, count, precision:axisPrecision(step)};
+}
+
 function drawChart(canvas, title, series, hourly, daily) {
   const wrap = canvas.parentElement, tip = wrap.querySelector('.tip'), rect = canvas.getBoundingClientRect(), dpr = devicePixelRatio || 1;
   canvas.width = rect.width*dpr; canvas.height = rect.height*dpr;
   const ctx = canvas.getContext('2d'); ctx.scale(dpr,dpr); const w=rect.width,h=rect.height, plotLeft=38, plotRight=4, plotTop=10, plotBottom=10, plotWidth=w-plotLeft-plotRight, plotHeight=h-plotTop-plotBottom;
-  const values = series.flatMap(s=>s.values).filter(Number.isFinite); let min=Math.min(...values), max=Math.max(...values), pad=(max-min||1)*.12;
-  const fixedRanges = {'Moisture & cloud cover':[0,100],'Precipitation probability':[0,100]};
-  if(fixedRanges[title]) [min,max]=fixedRanges[title];
-  else if (title === 'Precipitation' || title === 'Wind speed') {
-    min = 0;
-    max = Math.max(0, max);
-    max += (max || 1) * .12;
-  } else {
-    min-=pad; max+=pad;
-  }
+  const axis = chartAxis(series, title);
+  const {min, max} = axis;
   const n=hourly.time.length, x=i=>plotLeft+i/(n-1)*plotWidth, y=v=>plotTop+plotHeight-((v-min)/(max-min))*plotHeight;
   ctx.fillStyle='#141618';ctx.fillRect(0,0,w,h);
   const bands = SolarChart.generateDayNightBands(daily, hourly.time, {timeZone: hourly.timezone, width:plotWidth});
@@ -232,7 +283,7 @@ function drawChart(canvas, title, series, hourly, daily) {
     ctx.fillRect(plotLeft,0,Math.max(0, nowX-plotLeft),h);
   }
   ctx.strokeStyle='#34383b';ctx.lineWidth=1; ctx.font='12px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';ctx.fillStyle='#a9afb4';ctx.textAlign='right';
-  for(let j=0;j<=4;j++){let yy=plotTop+j*plotHeight/4;ctx.beginPath();ctx.moveTo(plotLeft,yy+.5);ctx.lineTo(w,yy+.5);ctx.stroke();let value=max-(max-min)*j/4;const label=max<=2?value.toFixed(1):Math.round(value);ctx.fillText(label,plotLeft-8,yy+4);}
+  for(let j=0;j<=axis.count;j++){let yy=plotTop+j*plotHeight/axis.count;ctx.beginPath();ctx.moveTo(plotLeft,yy+.5);ctx.lineTo(w,yy+.5);ctx.stroke();let value=max-axis.step*j;ctx.fillText(formatAxisValue(value,axis.precision),plotLeft-8,yy+4);}
   const temperatureValues = title==='Temperature' ? series[0]?.values || [] : [];
   const showsFreezing = temperatureValues.some(value => Number.isFinite(value) && value <= 32) && temperatureValues.some(value => Number.isFinite(value) && value >= 32);
   if(showsFreezing){

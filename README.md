@@ -29,7 +29,7 @@ The Radar tab provides recent RainViewer frames, playback controls, speed select
 ## Features
 
 - 10-day forecast cards with WU-style weather icons, temperatures, conditions, precipitation, sunrise, and sunset.
-- Temperature, moisture/cloud cover, precipitation probability, precipitation total, wind speed, and tide-height charts.
+- Temperature, moisture/cloud cover, precipitation probability, precipitation total, wind speed, and tide-height charts with data-aware axes and unit-sensitive tick precision.
 - Shared crosshair and synchronized tooltips across charts, with collision-aware value badges.
 - Day/night shading aligned across the forecast and chart areas.
 - Moon phase cards with dates, phase icons, moonrise, and moonset.

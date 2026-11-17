@@ -37,9 +37,20 @@ An Open-Meteo marine response may contain `null` values for inland locations. Th
 
 ## Chart model
 
-All charts use the same hourly timestamps and plot margins. Forecast and moon rows reserve the chart’s left axis gutter and right plot margin so columns align with chart day/night shading. Temperature, precipitation, and wind scales are data-driven; moisture and precipitation probability retain fixed percentage ranges.
+All charts use the same hourly timestamps and plot margins. Forecast and moon rows reserve the chart’s left axis gutter and right plot margin so columns align with chart day/night shading. Temperature, precipitation, wind, and tide scales are data-driven; moisture and precipitation probability retain fixed percentage ranges.
 
-The tide chart maps marine hourly timestamps to forecast hourly timestamps. It fills to the chart baseline and participates in synchronized tooltips. If no usable tide samples exist, the chart is not added to the DOM.
+### Axis scaling and formatting
+
+`static/app.js` calculates each chart’s axis domain and label formatting together through `chartAxis()`. It returns the minimum, maximum, tick interval, tick count, and decimal precision used by the canvas renderer. This prevents small inch values such as `0.01–0.11 in` from collapsing into repeated `0.0`/`0.1` labels.
+
+- Percentage charts keep a fixed `0–100` range.
+- Precipitation and wind preserve a zero baseline while adding data-dependent headroom.
+- Temperature and tide use padded data-derived ranges; tide may include negative values.
+- Tick intervals use readable 1/2/2.5/5-style steps scaled by powers of ten.
+- Decimal precision is derived from the tick interval, so small precipitation values retain enough places to remain distinct.
+- The calculated range is shared by plotted values, Y-axis gridlines, the freezing-line test, and tooltip coordinate mapping.
+
+The tide chart maps marine hourly timestamps to forecast hourly timestamps. It converts heights to feet before rendering, fills to the chart baseline, and participates in synchronized tooltips. If no usable tide samples exist, the chart is not added to the DOM.
 
 ## Radar model
 
