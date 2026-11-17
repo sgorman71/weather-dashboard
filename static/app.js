@@ -306,18 +306,41 @@ function drawChart(canvas, title, series, hourly, daily) {
       points.slice(1).forEach(([px, py]) => context.lineTo(px, py));
       return;
     }
-    // Catmull-Rom-style cubic interpolation keeps the hourly samples as
-    // anchors while producing smoother transitions than corner rounding.
+    // Monotone cubic interpolation smooths transitions without overshooting
+    // the hourly samples, which keeps precipitation curves physically sane.
+    const slopes = points.slice(0, -1).map((point, i) => {
+      const next = points[i + 1];
+      return (next[1] - point[1]) / Math.max(1, next[0] - point[0]);
+    });
+    const tangents = points.map((point, i) => {
+      if (i === 0) return slopes[0];
+      if (i === points.length - 1) return slopes[slopes.length - 1];
+      if (slopes[i - 1] * slopes[i] <= 0) return 0;
+      return (slopes[i - 1] + slopes[i]) / 2;
+    });
     for (let i = 0; i < points.length - 1; i += 1) {
-      const p0 = points[i - 1] || points[i];
       const p1 = points[i];
       const p2 = points[i + 1];
-      const p3 = points[i + 2] || p2;
-      const c1x = p1[0] + (p2[0] - p0[0]) / 6;
-      const c1y = p1[1] + (p2[1] - p0[1]) / 6;
-      const c2x = p2[0] - (p3[0] - p1[0]) / 6;
-      const c2y = p2[1] - (p3[1] - p1[1]) / 6;
-      context.bezierCurveTo(c1x, c1y, c2x, c2y, p2[0], p2[1]);
+      const dx = Math.max(1, p2[0] - p1[0]);
+      let m1 = tangents[i];
+      let m2 = tangents[i + 1];
+      const slope = slopes[i];
+      if (slope === 0) { m1 = 0; m2 = 0; }
+      else {
+        const alpha = m1 / slope;
+        const beta = m2 / slope;
+        const magnitude = alpha * alpha + beta * beta;
+        if (magnitude > 9) {
+          const scale = 3 / Math.sqrt(magnitude);
+          m1 = scale * alpha * slope;
+          m2 = scale * beta * slope;
+        }
+      }
+      context.bezierCurveTo(
+        p1[0] + dx / 3, p1[1] + m1 * dx / 3,
+        p2[0] - dx / 3, p2[1] - m2 * dx / 3,
+        p2[0], p2[1]
+      );
     }
   };
   series.forEach(s=>{
