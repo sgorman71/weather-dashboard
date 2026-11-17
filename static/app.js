@@ -1,4 +1,4 @@
-const colors = { temp:'#e04444', feels:'#ad5bb8', dew:'#6ca653', precip:'#4faee4', humidity:'#b0b94f', cloud:'#c8c8c8', pressure:'#f4f4f4', wind:'#3d78d4' };
+const colors = { temp:'#e04444', feels:'#ad5bb8', dew:'#6ca653', precip:'#4faee4', humidity:'#4faee4', cloud:'#c8c8c8', pressure:'#6ca653', wind:'#3d78d4' };
 // Open-Meteo returns daily dates as calendar values (YYYY-MM-DD), not
 // instants in time. Parsing those strings with Date treats them as midnight
 // UTC, which moves them to the previous evening in North American timezones.
