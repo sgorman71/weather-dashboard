@@ -326,7 +326,7 @@ function drawChart(canvas, title, series, hourly, daily) {
     ctx.stroke();
     ctx.restore();
   }
-  tooltipGroup.attach({canvas, hourly, series, tooltip:tip, plotLeft, plotRight, plotTop, plotBottom, plotMin:min, plotMax:max, formatTimestamp:value=>new Date(value).toLocaleTimeString([], {hour:'numeric'}), crosshairColor:'#69727a', crosshairWidth:2, crosshairDash:[]});
+  tooltipGroup.attach({canvas, hourly, series, tooltip:tip, plotLeft, plotRight, plotTop, plotBottom, plotMin:min, plotMax:max, formatTimestamp:value=>new Date(value).toLocaleTimeString([], {hour:'numeric'}), crosshairColor:'#56616a', crosshairWidth:2, crosshairDash:[]});
   bindChartHover(wrap, canvas, hourly);
 }
 

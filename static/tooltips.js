@@ -141,7 +141,7 @@
       crosshair.dataset.wuTooltipCrosshair = 'true';
       Object.assign(crosshair.style, {
         position: 'absolute', top: '0', bottom: '0', left: '0', width: '2px',
-        background: '#69727a', pointerEvents: 'none', display: 'none', zIndex: '2',
+        background: '#56616a', pointerEvents: 'none', display: 'none', zIndex: '2',
         transform: 'translateX(-1px)'
       });
       parent.appendChild(crosshair);
