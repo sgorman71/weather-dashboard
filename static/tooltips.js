@@ -88,6 +88,11 @@
     const parent = canvas.parentElement;
     if (!parent) throw new Error('Chart canvas must have a parent element');
     if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
+    // Keep chart data, the hover line, and HTML tooltip badges in deterministic
+    // layers across browsers.
+    parent.style.isolation = 'isolate';
+    canvas.style.position = 'relative';
+    canvas.style.zIndex = '1';
 
     let overlay = parent.querySelector('[data-wu-tooltip-overlay]');
     if (!overlay) {
@@ -203,8 +208,9 @@
       const plotHeight = Math.max(1, height - plotTop - plotBottom);
       const x = times.length === 1 ? plotLeft + plotWidth / 2 : plotLeft + (index / (times.length - 1)) * plotWidth;
       context.save();
-      context.strokeStyle = settings.crosshairColor || 'rgba(255,255,255,.75)';
-      context.lineWidth = settings.crosshairWidth || 1;
+      context.globalCompositeOperation = 'source-over';
+      context.strokeStyle = settings.crosshairColor || '#8f969c';
+      context.lineWidth = settings.crosshairWidth || 2;
       context.setLineDash(settings.crosshairDash || [4, 3]);
       context.beginPath();
       context.moveTo(Math.round(x) + 0.5, 0);
