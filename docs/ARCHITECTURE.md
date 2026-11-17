@@ -53,7 +53,7 @@ All charts use the same hourly timestamps and plot margins. Forecast and moon ro
 - Precipitation and hourly liquid precipitation tooltips use two decimal places in inches, matching the small-value data shown by the chart.
 - The pointer crosshair is a dedicated explicitly stacked DOM overlay in medium grey, above the chart-data canvas and below the HTML tooltip badges. The chart wrapper is isolated so browser compositing cannot hide the line.
 
-The tide chart maps marine hourly timestamps to forecast hourly timestamps. It converts heights to feet before rendering, fills to the chart baseline, and participates in synchronized tooltips. If no usable tide samples exist, the chart is not added to the DOM.
+The tide chart maps marine hourly timestamps to forecast hourly timestamps. It converts heights to feet before rendering, uses a blue line without area fill, and participates in synchronized tooltips. If no usable tide samples exist, the chart is not added to the DOM.
 
 ## Radar model
 

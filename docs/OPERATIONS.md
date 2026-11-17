@@ -34,6 +34,8 @@ The service is configured with `restart: unless-stopped`.
 10. Check larger precipitation and wind ranges, positive/negative tide values, and temperatures spanning 32°F; verify the scale, units, freezing line, and tooltip positions remain correct.
 11. Hover precipitation totals and confirm inch values retain two decimals, including `0.00 in` and `0.10 in`.
 12. Hover each graph and confirm the solid medium-grey 2px pointer line tracks the cursor, remains above the plotted data, and passes behind the tooltip badges. If the tooltip appears without a line, force-refresh after rebuilding because the chart JavaScript is served as a static asset.
+13. Confirm the precipitation charts use smooth monotone curves without overshoot, while their tooltips still report the sampled hourly values.
+14. Confirm the tide chart, when present, is a blue line without shaded area fill.
 
 ## Common problems
 

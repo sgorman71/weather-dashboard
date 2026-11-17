@@ -18,7 +18,7 @@ The overview shows the location controls, 10-day forecast cards, aligned day/nig
 
 ![San Francisco forecast charts](docs/images/san-francisco-forecast-charts.png)
 
-The chart view includes precipitation probability and totals, wind-speed direction arrows, tide height in feet where available, and the moon phase cards below the charts.
+The chart view includes smoothly interpolated precipitation probability and totals, wind-speed direction arrows, tide height in feet where available, and the moon phase cards below the charts.
 
 ### Radar
 
@@ -30,10 +30,11 @@ The Radar tab provides recent RainViewer frames, playback controls, speed select
 
 - 10-day forecast cards with WU-style weather icons, temperatures, conditions, precipitation, sunrise, and sunset.
 - Temperature, moisture/cloud cover, precipitation probability, precipitation total, wind speed, and tide-height charts with data-aware axes and unit-sensitive tick precision.
+- Precipitation curves use monotone smoothing for a cleaner visual presentation while tooltips retain the original hourly values.
 - Shared crosshair and synchronized tooltips across charts, with collision-aware value badges.
 - Day/night shading aligned across the forecast and chart areas.
 - Moon phase cards with dates, phase icons, moonrise, and moonset.
-- Tide chart and tide events only when the marine response contains usable data; inland locations hide the tide chart.
+- Tide chart and tide events only when the marine response contains usable data; inland locations hide the tide chart. Tide height is shown as a blue line without area fill.
 - Forecast/Radar tabs with an interactive radar map.
 - Radar playback with Play/Pause, 0.5×/1×/2×/4× speed, timeline scrubbing, and smooth frame crossfades.
 - URL-persistent locations using Open-Meteo/GeoNames-style numeric IDs, for example `/?id=4947597`.
