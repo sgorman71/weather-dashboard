@@ -424,7 +424,7 @@ async function load(location=activeLocation) {
   const marineByEpoch = new Map(marineTimes.map((time,index)=>[new Date(time).getTime(), marineHeights[index] == null ? NaN : Number(marineHeights[index])]));
   const tideValues = h.time.map(time => marineByEpoch.get(new Date(time).getTime()));
   const usableTideSamples = marineHeights.filter(value => value != null && Number.isFinite(Number(value))).length;
-  if (usableTideSamples >= 6 && tideValues.some(value => Number.isFinite(value))) addChart('Tide height', [{name:'Tide',legend:'Tide Height (ft)',color:'#3d78d4',unit:' ft',decimals:2,fill:'rgba(61,120,212,.42)',fillTo:'bottom',values:tideValues.map(value => Number.isFinite(value) ? value * 3.28084 : NaN)}],h,d);
+  if (usableTideSamples >= 6 && tideValues.some(value => Number.isFinite(value))) addChart('Tide height', [{name:'Tide',legend:'Tide Height (ft)',color:'#3d78d4',unit:' ft',decimals:2,values:tideValues.map(value => Number.isFinite(value) ? value * 3.28084 : NaN)}],h,d);
   scheduleRefresh(document.querySelector('#refresh-interval')?.value || '1hr');
 }
 function resultLabel(result) { return [result.name, result.admin1, result.country].filter(Boolean).join(', '); }
