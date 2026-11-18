@@ -40,14 +40,14 @@ h1 { margin:5px 0 0; font-size:27px; }
 .radar-legend-note { max-width:760px; margin:3px auto 0; color:#92999e; line-height:1.35; }
 .radar-attribution { padding:7px 10px; color:var(--muted); font-size:11px; }
 .radar-attribution a { color:var(--accent); }
-.favorites-card { background:#141618; padding:16px; }
+.favorites-card { background:var(--bg); padding:16px; }
 .favorites-card h2 { margin:0 0 12px; font-size:21px; }
-.favorites-list { display:grid; gap:7px; max-width:760px; }
+.favorites-list { display:grid; gap:7px; width:100%; }
 .favorite-row { display:flex; align-items:center; gap:8px; padding:9px 10px; background:var(--panel); border:1px solid #41464a; border-radius:5px; }
 .favorite-select { flex:1; min-width:0; border:0; background:transparent; color:#f4f5f6; padding:0; text-align:left; font-weight:700; }
 .favorite-select small { display:block; margin-top:2px; color:var(--muted); font-weight:400; }
-.favorite-remove { border:1px solid #4e5960; padding:4px 8px; color:#d6dadd; font-size:12px; }
-.favorite-remove:hover, .favorite-remove:focus-visible { color:#ff8585; border-color:#ff8585; }
+.favorite-remove { border:1px solid #b84a52; padding:4px 8px; background:#8f2f36; color:#fff; font-size:12px; }
+.favorite-remove:hover, .favorite-remove:focus-visible { background:#a83a43; border-color:#ff8585; }
 .favorites-empty { color:var(--muted); padding:7px 0; }
 .leaflet-container { font:inherit; }
 .leaflet-tile-pane .leaflet-layer { transition:opacity .24s ease; }
