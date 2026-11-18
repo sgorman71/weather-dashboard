@@ -56,7 +56,7 @@ button, select { border:1px solid #4e5960; border-radius:5px; padding:7px 12px; 
 .refresh-interval select { width:104px; min-width:104px; appearance:none; padding:7px 32px 7px 12px; background-color:#2d3337; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23f4f5f6' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 11px center; background-size:12px 8px; }
 button:hover, select:hover, button:focus-visible, select:focus-visible, .location-form input:focus-visible { border-color:var(--accent); outline:2px solid #55b8e866; outline-offset:1px; }
 .days { display:grid; grid-template-columns:repeat(10,minmax(105px,1fr)); padding-left:38px; padding-right:4px; border:0; }
-.day { min-height:144px; padding:12px 9px; border-right:1px solid #41464a; background:var(--panel); display:flex; flex-direction:column; align-items:center; }
+.day { min-height:144px; padding:12px 9px; border-right:1px solid #41464a; background:var(--bg); display:flex; flex-direction:column; align-items:center; }
 .day:last-child { border-right:0; }
 .date { font-weight:700; text-align:center; width:100%; }
 .temps { margin:8px 0 5px; font-size:16px; display:flex; justify-content:center; gap:5px; } .high{color:#f05b5b}.low{color:#61bde9}.divider{color:#fff}
@@ -70,11 +70,11 @@ button:hover, select:hover, button:focus-visible, select:focus-visible, .locatio
 .sun span { display:flex; align-items:center; gap:3px; }
 .wu-small-icon { width:16px; height:16px; object-fit:contain; vertical-align:middle; }
 .astronomy { margin-top:23px; }
-.astronomy-card { border:0; background:#141618; padding:12px 0 9px; }
+.astronomy-card { border:0; background:var(--bg); padding:12px 0 9px; }
 .astronomy-title { font-weight:700; color:#d8dde0; margin:0 0 9px 4px; }
 .astronomy-scroll { overflow-x:auto; }
 .astronomy-grid { display:grid; grid-template-columns:repeat(10,minmax(105px,1fr)); min-width:1050px; margin-left:38px; margin-right:4px; border:0; }
-.astronomy-day { min-height:144px; padding:12px 9px; border-right:1px solid #41464a; background:var(--panel); display:flex; flex-direction:column; align-items:center; }
+.astronomy-day { min-height:144px; padding:12px 9px; border-right:1px solid #41464a; background:var(--bg); display:flex; flex-direction:column; align-items:center; }
 .astronomy-day:last-child { border-right:0; }
 .astronomy-day .date { margin:0; }
 .astronomy-date { font-weight:700; text-align:center; padding-bottom:7px; border-bottom:1px solid #3a3f43; }
