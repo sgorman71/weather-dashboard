@@ -20,6 +20,7 @@ const weatherText = code => ({0:'Clear',1:'Mainly clear',2:'Partly cloudy',3:'Ov
 window.weatherText = weatherText;
 let tooltipGroup;
 let activeLocation = null;
+const FAVORITES_KEY = 'weather-favorites';
 let radarMap;
 let radarLayer;
 let radarFrames = [];
@@ -38,6 +39,54 @@ const refreshOptions = [
 let refreshTimer;
 const windDirection = degrees => { if (!Number.isFinite(Number(degrees))) return ''; const dirs=['N','NNE','NE','ENE','E','ESE','SE','S','SSW','SW','WSW','W','WNW','NW','NNW']; return dirs[Math.round(Number(degrees)/22.5)%16]; };
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
+const locationKey = location => location?.id ? `id:${location.id}` : `coord:${location?.latitude},${location?.longitude}`;
+function getFavorites() {
+  try { const value = JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]'); return Array.isArray(value) ? value : []; }
+  catch (_) { return []; }
+}
+function saveFavorites(favorites) { localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites)); }
+function renderFavoriteToggle() {
+  const button = document.querySelector('#favorite-toggle');
+  if (!button) return;
+  const favorite = Boolean(activeLocation && getFavorites().some(item => locationKey(item) === locationKey(activeLocation)));
+  button.textContent = favorite ? '★' : '☆';
+  button.classList.toggle('is-favorite', favorite);
+  button.setAttribute('aria-pressed', String(favorite));
+  button.setAttribute('aria-label', favorite ? 'Remove current location from favorites' : 'Add current location to favorites');
+  button.title = favorite ? 'Remove from favorites' : 'Add to favorites';
+}
+function renderFavorites() {
+  const list = document.querySelector('#favorites-list');
+  if (!list) return;
+  const favorites = getFavorites();
+  list.innerHTML = favorites.length ? favorites.map((item, index) => `<div class="favorite-row"><button class="favorite-select" type="button" data-favorite-index="${index}">${escapeHtml(item.displayName || item.name || 'Unnamed location')}<small>${item.id ? `Location ID ${escapeHtml(item.id)}` : `${escapeHtml(item.latitude)}, ${escapeHtml(item.longitude)}`}</small></button><button class="favorite-remove" type="button" data-remove-favorite-index="${index}" aria-label="Remove ${escapeHtml(item.displayName || item.name || 'location')} from favorites">Delete</button></div>`).join('') : '<div class="favorites-empty">No favorite locations yet. Select the star beside a location name to add one.</div>';
+  list.querySelectorAll('[data-favorite-index]').forEach(button => button.addEventListener('click', () => {
+    const selected = getFavorites()[Number(button.dataset.favoriteIndex)];
+    if (!selected) return;
+    activeLocation = selected;
+    localStorage.setItem('weather-location', JSON.stringify(activeLocation));
+    setLocationUrl(activeLocation);
+    load().catch(error => { document.querySelector('#updated').textContent = error.message; });
+    document.querySelector('[data-view="forecast-view"]')?.click();
+  }));
+  list.querySelectorAll('[data-remove-favorite-index]').forEach(button => button.addEventListener('click', () => {
+    const favorites = getFavorites();
+    favorites.splice(Number(button.dataset.removeFavoriteIndex), 1);
+    saveFavorites(favorites);
+    renderFavorites();
+    renderFavoriteToggle();
+  }));
+}
+function toggleCurrentFavorite() {
+  if (!activeLocation) return;
+  const favorites = getFavorites();
+  const index = favorites.findIndex(item => locationKey(item) === locationKey(activeLocation));
+  if (index >= 0) favorites.splice(index, 1);
+  else favorites.push({...activeLocation});
+  saveFavorites(favorites);
+  renderFavoriteToggle();
+  renderFavorites();
+}
 
 function phaseInfo(value) {
   const phase = Number(value);
@@ -408,6 +457,8 @@ async function load(location=activeLocation) {
   const locationName = data.location_name || location?.displayName || 'Local';
   document.querySelector('#location').textContent=locationName;
   setDocumentTitle(locationName);
+  renderFavoriteToggle();
+  renderFavorites();
   updateRadar(location || {latitude:data.latitude, longitude:data.longitude});
   document.querySelector('#source').textContent=`Source: ${data.source}`;document.querySelector('#updated').textContent=`Updated ${new Date(data.fetched_at*1000).toLocaleTimeString()}`;
   document.querySelector('#days').innerHTML=d.time.map((day,i)=>`<article class="day"><div class="date">${fmtDay(day)}</div><div class="temps"><span class="high">${Math.round(d.temperature_2m_max[i])}°</span><span class="divider">|</span><span class="low">${Math.round(d.temperature_2m_min[i])}°</span></div><div class="condition-icon">${weatherIconSvg(d.weather_code[i],true)}</div><div class="condition">${weatherText(d.weather_code[i])}</div><div class="precip"><img class="wu-small-icon" src="https://www.wunderground.com/wu-static/images/icons/rain-drop.0adb3d09.svg" alt="Precipitation"> ${d.precipitation_sum[i].toFixed(2)} in</div><div class="sun"><span><img class="wu-small-icon" src="https://www.wunderground.com/wu-static/images/icons/sunrise.315587f4.svg" alt="Sunrise"> ${fmtTime(d.sunrise[i])}</span><span><img class="wu-small-icon" src="https://www.wunderground.com/wu-static/images/icons/sunset.48c510d4.svg" alt="Sunset"> ${fmtTime(d.sunset[i])}</span></div></article>`).join('');
@@ -471,6 +522,8 @@ async function start() {
   installRefreshControl();
   initViewTabs();
   installRadarControls();
+  document.querySelector('#favorite-toggle')?.addEventListener('click', toggleCurrentFavorite);
+  renderFavorites();
   try {
     activeLocation = await resolveUrlLocation();
     if (activeLocation) localStorage.setItem('weather-location', JSON.stringify(activeLocation));

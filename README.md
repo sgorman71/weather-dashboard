@@ -38,6 +38,7 @@ The Radar tab provides recent RainViewer frames, playback controls, speed select
 - Forecast/Radar tabs with an interactive radar map.
 - Radar playback with Play/Pause, 0.5×/1×/2×/4× speed, timeline scrubbing, and smooth frame crossfades.
 - URL-persistent locations using Open-Meteo/GeoNames-style numeric IDs, for example `/?id=4947597`.
+- Favorite locations stored locally in the browser, with a star toggle beside the current location and a selectable/deletable Favorites tab.
 - Automatic refresh choices: 30 minutes, 1 hour, 2 hours, 4 hours, 6 hours, or 12 hours.
 
 ## Quick start

@@ -30,6 +30,7 @@ An Open-Meteo marine response may contain `null` values for inland locations. Th
 
 - `static/index.html` defines the page shell, tabs, forecast/chart containers, and Radar controls.
 - `static/app.js` loads data, renders forecast cards, builds charts, handles location search, refresh scheduling, moon cards, radar map state, and radar playback.
+- Favorites are stored in browser `localStorage` under `weather-favorites`; the current-location star and Favorites tab use the same numeric location IDs and coordinate fallback as the URL/location state.
 - `static/icons.js` contains the weather icon rendering.
 - `static/solar.js` computes chart day/night bands.
 - `static/tooltips.js` owns synchronized chart hover, crosshairs, tooltip formatting, and collision avoidance.

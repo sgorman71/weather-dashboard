@@ -36,6 +36,7 @@ The service is configured with `restart: unless-stopped`.
 12. Hover each graph and confirm the solid medium-grey 2px pointer line tracks the cursor, remains above the plotted data, and passes behind the tooltip badges. If the tooltip appears without a line, force-refresh after rebuilding because the chart JavaScript is served as a static asset.
 13. Confirm the precipitation charts use smooth monotone curves without overshoot, while their tooltips still report the sampled hourly values.
 14. Confirm the tide chart, when present, is a blue line without shaded area fill.
+15. Click the star beside a location name and confirm it turns gold, appears in Favorites, and remains after refresh. Select a favorite to change location and use Delete to remove it.
 
 ## Common problems
 
