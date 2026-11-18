@@ -92,7 +92,7 @@ button:hover, select:hover, button:focus-visible, select:focus-visible, .locatio
 .tide-unavailable { color:var(--muted); font-size:10px; text-align:center; }
 .astronomy-note { color:var(--muted); font-size:11px; margin:8px 4px 0; }
 .charts { margin-top:23px; display:grid; gap:16px; }
-.chart-card { border:0; background:#141618; padding:9px 0 7px; }
+.chart-card { border:0; background:var(--bg); padding:9px 0 7px; }
 .chart-title { font-weight:700; color:#d8dde0; margin:0 0 5px 4px; }
 .chart-wrap { position:relative; height:189px; }
 canvas { width:100%; height:100%; display:block; }

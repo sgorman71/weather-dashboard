@@ -319,7 +319,7 @@ function drawChart(canvas, title, series, hourly, daily) {
   const axis = chartAxis(series, title);
   const {min, max} = axis;
   const n=hourly.time.length, x=i=>plotLeft+i/(n-1)*plotWidth, y=v=>plotTop+plotHeight-((v-min)/(max-min))*plotHeight;
-  ctx.fillStyle='#141618';ctx.fillRect(0,0,w,h);
+  ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#17191b';ctx.fillRect(0,0,w,h);
   const bands = SolarChart.generateDayNightBands(daily, hourly.time, {timeZone: hourly.timezone, width:plotWidth});
   bands.filter(b=>b.type==='day').forEach(b=>{ctx.fillStyle='rgba(255,255,255,.055)';ctx.fillRect(plotLeft+b.startX,0,b.endX-b.startX,h);});
   const start = SolarChart.toEpoch(hourly.time[0], hourly.timezone);
