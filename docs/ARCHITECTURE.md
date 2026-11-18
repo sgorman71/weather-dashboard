@@ -35,6 +35,7 @@ An Open-Meteo marine response may contain `null` values for inland locations. Th
 - `static/solar.js` computes chart day/night bands.
 - `static/tooltips.js` owns synchronized chart hover, crosshairs, tooltip formatting, and collision avoidance.
 - `static/styles.css` contains all layout, alignment, dark-theme styling, chart, forecast, moon, and radar rules.
+- Page-level dark surfaces are shared by the forecast and moon tables, chart cards and legend gutters, the Favorites panel, and the Radar controls/legend. The radar map remains a separate map surface so its tile imagery is not altered by the page theme.
 
 ## Chart model
 

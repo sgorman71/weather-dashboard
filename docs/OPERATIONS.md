@@ -37,6 +37,7 @@ The service is configured with `restart: unless-stopped`.
 13. Confirm the precipitation charts use smooth monotone curves without overshoot, while their tooltips still report the sampled hourly values.
 14. Confirm the tide chart, when present, is a blue line without shaded area fill.
 15. Click the star beside a location name and confirm it turns gold, appears in Favorites, and remains after refresh. Select a favorite to change location and confirm the URL changes to its numeric ID; use Delete to remove it without changing the current forecast.
+16. Confirm the Forecast and moon tables, chart cards/legend gutters, Favorites panel, and Radar controls/legend match the page background; the radar map itself should retain its map surface. Confirm Favorites rows span the table width and Delete buttons are red.
 
 ## Common problems
 
