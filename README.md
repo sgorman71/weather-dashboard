@@ -69,6 +69,10 @@ http://localhost:8787/?id=4947597
 
 The selected location is also stored in browser local storage. A new search updates the address bar so the location can be bookmarked or shared locally.
 
+## Manage favorite locations
+
+Click the star beside the current location name to add or remove that location from Favorites. Favorites are saved only in the current browser profile, so they require no server-side account or database. Open the Favorites tab to select a saved location or delete it; selecting a favorite also updates the URL to its numeric location ID.
+
 ## Data sources
 
 - Forecast and astronomy: [Open-Meteo Weather Forecast API](https://open-meteo.com/en/docs).
