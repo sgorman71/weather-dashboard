@@ -39,7 +39,7 @@ An Open-Meteo marine response may contain `null` values for inland locations. Th
 
 ## Chart model
 
-All charts use the same hourly timestamps and plot margins. Forecast and moon rows reserve the chart’s left axis gutter and right plot margin so columns align with chart day/night shading. Temperature, precipitation, wind, and tide scales are data-driven; moisture and precipitation probability retain fixed percentage ranges.
+All charts use the same hourly timestamps and plot margins. Forecast and moon rows reserve the chart’s left axis gutter and right plot margin so columns align with chart day/night shading. The chart x-axis uses the same complete local-calendar-day bounds as those rows—from the first displayed midnight through the midnight after the last displayed day—so hourly data that begins partway through the first day does not progressively drift to the right. Temperature, precipitation, wind, and tide scales are data-driven; moisture and precipitation probability retain fixed percentage ranges.
 
 ### Axis scaling and formatting
 

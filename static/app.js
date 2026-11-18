@@ -312,22 +312,46 @@ function chartAxis(series, title) {
   return {min, max, step, count, precision:axisPrecision(step)};
 }
 
+function nextLocalDate(value) {
+  const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return null;
+  const next = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + 1));
+  return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-${String(next.getUTCDate()).padStart(2, '0')}`;
+}
+
+// The forecast and moon rows are laid out as complete local calendar days.
+// Charts must use the same boundaries instead of the first/last hourly sample,
+// otherwise a series that begins partway through the first day drifts against
+// the day columns as it moves to the right.
+function chartTimeBounds(daily, hourly) {
+  const timeZone = daily?.timezone || hourly?.timezone;
+  const firstDay = daily?.time?.[0];
+  const lastDay = daily?.time?.[(daily.time.length || 1) - 1];
+  const start = SolarChart.toEpoch(firstDay, timeZone);
+  const nextDay = nextLocalDate(lastDay);
+  const end = SolarChart.toEpoch(nextDay, timeZone);
+  if (Number.isFinite(start) && Number.isFinite(end) && end > start) return {start, end, timeZone};
+  const hourlyTimes = (hourly?.time || []).map(value => SolarChart.toEpoch(value, timeZone)).filter(Number.isFinite);
+  return {start: hourlyTimes[0], end: hourlyTimes[hourlyTimes.length - 1], timeZone};
+}
+
 function drawChart(canvas, title, series, hourly, daily) {
   const wrap = canvas.parentElement, tip = wrap.querySelector('.tip'), rect = canvas.getBoundingClientRect(), dpr = devicePixelRatio || 1;
   canvas.width = rect.width*dpr; canvas.height = rect.height*dpr;
   const ctx = canvas.getContext('2d'); ctx.scale(dpr,dpr); const w=rect.width,h=rect.height, plotLeft=38, plotRight=4, plotTop=10, plotBottom=10, plotWidth=w-plotLeft-plotRight, plotHeight=h-plotTop-plotBottom;
   const axis = chartAxis(series, title);
   const {min, max} = axis;
-  const n=hourly.time.length, x=i=>plotLeft+i/(n-1)*plotWidth, y=v=>plotTop+plotHeight-((v-min)/(max-min))*plotHeight;
+  const bounds = chartTimeBounds(daily, hourly);
+  const n=hourly.time.length;
+  const x=i=>plotLeft+(SolarChart.toEpoch(hourly.time[i], bounds.timeZone)-bounds.start)/(bounds.end-bounds.start)*plotWidth;
+  const y=v=>plotTop+plotHeight-((v-min)/(max-min))*plotHeight;
   ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#17191b';ctx.fillRect(0,0,w,h);
-  const bands = SolarChart.generateDayNightBands(daily, hourly.time, {timeZone: hourly.timezone, width:plotWidth});
+  const bands = SolarChart.generateDayNightBands(daily, hourly.time, {timeZone: bounds.timeZone, start:bounds.start, end:bounds.end, width:plotWidth});
   bands.filter(b=>b.type==='day').forEach(b=>{ctx.fillStyle='rgba(255,255,255,.055)';ctx.fillRect(plotLeft+b.startX,0,b.endX-b.startX,h);});
-  const start = SolarChart.toEpoch(hourly.time[0], hourly.timezone);
-  const end = SolarChart.toEpoch(hourly.time[n-1], hourly.timezone);
   const now = Date.now();
-  const nowRatio = Number.isFinite(start) && Number.isFinite(end) && end > start ? (now - start) / (end - start) : NaN;
+  const nowRatio = Number.isFinite(bounds.start) && Number.isFinite(bounds.end) && bounds.end > bounds.start ? (now - bounds.start) / (bounds.end - bounds.start) : NaN;
   const nowX = Number.isFinite(nowRatio) ? plotLeft + Math.max(0, Math.min(1, nowRatio)) * plotWidth : NaN;
-  if (Number.isFinite(nowX) && now >= start) {
+  if (Number.isFinite(nowX) && now >= bounds.start) {
     ctx.fillStyle='rgba(169,175,180,.14)';
     ctx.fillRect(plotLeft,0,Math.max(0, nowX-plotLeft),h);
   }
@@ -347,7 +371,7 @@ function drawChart(canvas, title, series, hourly, daily) {
     ctx.stroke();
     ctx.restore();
   }
-  daily.time.forEach(day=>{let ix=plotLeft+(SolarChart.toEpoch(day, daily.timezone)-start)/(end-start)*plotWidth;ctx.strokeStyle='#3c4145';ctx.beginPath();ctx.moveTo(ix,0);ctx.lineTo(ix,h);ctx.stroke();});
+  daily.time.forEach(day=>{let ix=plotLeft+(SolarChart.toEpoch(day, bounds.timeZone)-bounds.start)/(bounds.end-bounds.start)*plotWidth;ctx.strokeStyle='#3c4145';ctx.beginPath();ctx.moveTo(ix,0);ctx.lineTo(ix,h);ctx.stroke();});
   const tracePoints = (context, points, smooth) => {
     if (!points.length) return;
     context.moveTo(points[0][0], points[0][1]);
@@ -419,12 +443,12 @@ function drawChart(canvas, title, series, hourly, daily) {
     ctx.stroke();
     ctx.restore();
   }
-  tooltipGroup.attach({canvas, hourly, series, tooltip:tip, plotLeft, plotRight, plotTop, plotBottom, plotMin:min, plotMax:max, formatTimestamp:value=>new Date(value).toLocaleTimeString([], {hour:'numeric'}), crosshairColor:'#56616a', crosshairWidth:2, crosshairDash:[]});
-  bindChartHover(wrap, canvas, hourly);
+  tooltipGroup.attach({canvas, hourly, series, tooltip:tip, plotLeft, plotRight, plotTop, plotBottom, plotMin:min, plotMax:max, plotStart:bounds.start, plotEnd:bounds.end, plotTimeZone:bounds.timeZone, formatTimestamp:value=>new Date(value).toLocaleTimeString([], {hour:'numeric'}), crosshairColor:'#56616a', crosshairWidth:2, crosshairDash:[]});
+  bindChartHover(wrap, canvas, hourly, bounds);
 }
 
-function bindChartHover(wrap, canvas, hourly) {
-  const times = (hourly.time || []).map(value => new Date(value).getTime()).filter(Number.isFinite);
+function bindChartHover(wrap, canvas, hourly, bounds) {
+  const times = (hourly.time || []).map(value => SolarChart.toEpoch(value, bounds.timeZone)).filter(Number.isFinite);
   if (!times.length) return;
   const nearest = target => {
     let best = 0, distance = Infinity;
@@ -435,7 +459,7 @@ function bindChartHover(wrap, canvas, hourly) {
     const rect = canvas.getBoundingClientRect();
     const plotLeft = 38, plotRight = 4, plotWidth = Math.max(1, rect.width - plotLeft - plotRight);
     const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left - plotLeft) / plotWidth));
-    const target = times[0] + ratio * (times[times.length - 1] - times[0]);
+    const target = bounds.start + ratio * (bounds.end - bounds.start);
     tooltipGroup.setIndex(nearest(target), event);
   };
   wrap.addEventListener('mousemove', hover, true);

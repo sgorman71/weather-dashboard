@@ -192,7 +192,10 @@
 
     const hourly = settings.hourly || {};
     const rawTimes = hourly.time || settings.times || [];
-    const times = rawTimes.map(value => new Date(value).getTime()).filter(Number.isFinite);
+    const times = rawTimes.map(value => {
+      if (typeof SolarChart !== 'undefined' && typeof SolarChart.toEpoch === 'function') return SolarChart.toEpoch(value, settings.plotTimeZone);
+      return new Date(value).getTime();
+    }).filter(Number.isFinite);
     const series = settings.series || [];
     if (!times.length) throw new Error('at least one hourly timestamp is required');
 
@@ -203,6 +206,13 @@
     const group = settings.group;
     let currentIndex = null;
     let destroyed = false;
+
+    function timestampRatio(timestamp) {
+      const start = Number.isFinite(settings.plotStart) ? settings.plotStart : times[0];
+      const end = Number.isFinite(settings.plotEnd) ? settings.plotEnd : times[times.length - 1];
+      if (!(end > start)) return 0;
+      return Math.max(0, Math.min(1, (timestamp - start) / (end - start)));
+    }
 
     function sizeOverlay() {
       const rect = canvas.getBoundingClientRect();
@@ -227,7 +237,7 @@
       const plotBottom = settings.plotBottom || 0;
       const plotHeight = Math.max(1, height - plotTop - plotBottom);
       const canvasRect = canvas.getBoundingClientRect();
-      const indexedX = times.length === 1 ? plotLeft + plotWidth / 2 : plotLeft + (index / (times.length - 1)) * plotWidth;
+      const indexedX = times.length === 1 ? plotLeft + plotWidth / 2 : plotLeft + timestampRatio(times[index]) * plotWidth;
       // Keep the crosshair under the actual pointer. Values remain snapped to
       // the nearest hourly sample, but the guide must follow the cursor pixel.
       const pointerX = source && source.clientX !== undefined ? source.clientX - canvasRect.left : indexedX;
@@ -252,7 +262,7 @@
       const plotBottom = settings.plotBottom || 0;
       const plotHeight = Math.max(1, height - plotTop - plotBottom);
       const canvasRect = canvas.getBoundingClientRect();
-      const indexedX = times.length === 1 ? plotLeft + plotWidth / 2 : plotLeft + (index / Math.max(1, times.length - 1)) * plotWidth;
+      const indexedX = times.length === 1 ? plotLeft + plotWidth / 2 : plotLeft + timestampRatio(times[index]) * plotWidth;
       const pointerX = source && source.clientX !== undefined ? source.clientX - canvasRect.left : indexedX;
       const x = Math.max(plotLeft, Math.min(plotLeft + plotWidth, pointerX));
       const min = Number(settings.plotMin);
@@ -289,7 +299,9 @@
       const plotLeft = settings.plotLeft || 0;
       const plotWidth = rect.width - plotLeft - (settings.plotRight || 0);
       const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left - plotLeft) / plotWidth));
-      const target = times[0] + ratio * (times[times.length - 1] - times[0]);
+      const plotStart = Number.isFinite(settings.plotStart) ? settings.plotStart : times[0];
+      const plotEnd = Number.isFinite(settings.plotEnd) ? settings.plotEnd : times[times.length - 1];
+      const target = plotStart + ratio * (plotEnd - plotStart);
       const index = nearestIndex(times, target);
       if (group && typeof group.setIndex === 'function') group.setIndex(index, event);
       else setTooltipIndex(index, event);
