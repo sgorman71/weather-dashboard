@@ -39,6 +39,7 @@ The service is configured with `restart: unless-stopped`.
 15. Click the star beside a location name and confirm it turns gold, appears in Favorites, and remains after refresh. Select a favorite to change location and confirm the URL changes to its numeric ID; use Delete to remove it without changing the current forecast.
 16. Confirm the Forecast and moon tables, chart cards/legend gutters, Favorites panel, and Radar controls/legend match the page background; the radar map itself should retain its map surface. Confirm Favorites rows span the table width and Delete buttons are red.
 17. Compare the forecast-day and moon-day boundaries with the vertical day lines and day/night shading in every chart; all ten columns should remain aligned from left to right, including when the first hourly sample is later than local midnight.
+18. Confirm the Cloud Cover area fill rises from the 0% baseline to the gray line and never forms a diagonal bridge across missing samples.
 
 ## Common problems
 

@@ -372,9 +372,9 @@ function drawChart(canvas, title, series, hourly, daily) {
     ctx.restore();
   }
   daily.time.forEach(day=>{let ix=plotLeft+(SolarChart.toEpoch(day, bounds.timeZone)-bounds.start)/(bounds.end-bounds.start)*plotWidth;ctx.strokeStyle='#3c4145';ctx.beginPath();ctx.moveTo(ix,0);ctx.lineTo(ix,h);ctx.stroke();});
-  const tracePoints = (context, points, smooth) => {
+  const tracePoints = (context, points, smooth, moveToStart = true) => {
     if (!points.length) return;
-    context.moveTo(points[0][0], points[0][1]);
+    if (moveToStart) context.moveTo(points[0][0], points[0][1]);
     if (!smooth || points.length < 3) {
       points.slice(1).forEach(([px, py]) => context.lineTo(px, py));
       return;
@@ -417,21 +417,34 @@ function drawChart(canvas, title, series, hourly, daily) {
     }
   };
   series.forEach(s=>{
-    const points=s.values.map((v,i)=>Number.isFinite(v)?[x(i),y(v)]:null).filter(Boolean);
-    if(!points.length)return;
+    const runs = [];
+    let run = [];
+    s.values.forEach((v, i) => {
+      if (Number.isFinite(v)) run.push([x(i), y(v)]);
+      else if (run.length) { runs.push(run); run = []; }
+    });
+    if (run.length) runs.push(run);
+    if(!runs.length)return;
+    const fillValue = s.fillTo === 'bottom' ? plotTop + plotHeight : y(s.fillTo ?? 0);
     if(s.fill){
       ctx.fillStyle=s.fill;
-      ctx.beginPath();
-      const fillValue = s.fillTo === 'bottom' ? plotTop + plotHeight : y(s.fillTo ?? 0);
-      ctx.moveTo(points[0][0], fillValue);
-      tracePoints(ctx, points, s.smooth);
-      ctx.lineTo(points[points.length-1][0], fillValue);
-      ctx.closePath(); ctx.fill();
+      runs.forEach(points=>{
+        ctx.beginPath();
+        ctx.moveTo(points[0][0], fillValue);
+        ctx.lineTo(points[0][0], points[0][1]);
+        tracePoints(ctx, points, s.smooth, false);
+        ctx.lineTo(points[points.length-1][0], fillValue);
+        ctx.closePath();
+        ctx.fill();
+      });
     }
-    ctx.strokeStyle=s.color;ctx.lineWidth=2;ctx.beginPath();
-    tracePoints(ctx, points, s.smooth);
-    ctx.stroke();
-    if(s.wind){ctx.fillStyle=s.color;ctx.strokeStyle=s.color;ctx.lineWidth=2.4;for(let i=6;i<s.values.length;i+=6){let px=x(i),py=y(s.values[i]),a=(Number(s.directions?.[i]||0)-90)*Math.PI/180;const ux=Math.cos(a),uy=Math.sin(a),vx=-uy,vy=ux;ctx.beginPath();ctx.moveTo(px-ux*9.6,py-uy*9.6);ctx.lineTo(px+ux*1.2,py+uy*1.2);ctx.stroke();ctx.beginPath();ctx.moveTo(px+ux*12,py+uy*12);ctx.lineTo(px+ux*1.2+vx*5.4,py+uy*1.2+vy*5.4);ctx.lineTo(px+ux*1.2-vx*5.4,py+uy*1.2-vy*5.4);ctx.closePath();ctx.fill();}}
+    ctx.strokeStyle=s.color;ctx.lineWidth=2;
+    runs.forEach(points=>{
+      ctx.beginPath();
+      tracePoints(ctx, points, s.smooth);
+      ctx.stroke();
+    });
+    if(s.wind){ctx.fillStyle=s.color;ctx.strokeStyle=s.color;ctx.lineWidth=2.4;for(let i=6;i<s.values.length;i+=6){if(!Number.isFinite(s.values[i]))continue;let px=x(i),py=y(s.values[i]),a=(Number(s.directions?.[i]||0)-90)*Math.PI/180;const ux=Math.cos(a),uy=Math.sin(a),vx=-uy,vy=ux;ctx.beginPath();ctx.moveTo(px-ux*9.6,py-uy*9.6);ctx.lineTo(px+ux*1.2,py+uy*1.2);ctx.stroke();ctx.beginPath();ctx.moveTo(px+ux*12,py+uy*12);ctx.lineTo(px+ux*1.2+vx*5.4,py+uy*1.2+vy*5.4);ctx.lineTo(px+ux*1.2-vx*5.4,py+uy*1.2-vy*5.4);ctx.closePath();ctx.fill();}}
   });
   if (Number.isFinite(nowX)) {
     ctx.save();

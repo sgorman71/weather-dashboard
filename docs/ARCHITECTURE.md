@@ -52,6 +52,7 @@ All charts use the same hourly timestamps and plot margins. Forecast and moon ro
 - Decimal precision is derived from the tick interval, so small precipitation values retain enough places to remain distinct.
 - The calculated range is shared by plotted values, Y-axis gridlines, the freezing-line test, and tooltip coordinate mapping.
 - The precipitation probability and precipitation charts use monotone cubic visual smoothing between hourly samples; tooltip values remain the original hourly values and the curve cannot overshoot the sampled data.
+- Filled chart series are rendered as separate contiguous polygons closed to their configured baseline, so missing samples cannot create a diagonal fill across an unrelated section of the chart. Cloud Cover therefore fills from 0% to its line without implying a second measure.
 - Precipitation and hourly liquid precipitation tooltips use two decimal places in inches, matching the small-value data shown by the chart.
 - The pointer crosshair is a dedicated explicitly stacked DOM overlay in medium grey, above the chart-data canvas and below the HTML tooltip badges. The chart wrapper is isolated so browser compositing cannot hide the line.
 
