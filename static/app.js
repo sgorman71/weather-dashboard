@@ -37,6 +37,8 @@ const refreshOptions = [
   { value: '12hr', label: '12 hours', ms: 12 * 60 * 60 * 1000 }
 ];
 let refreshTimer;
+let lastVisibilityRefreshAt = 0;
+const visibilityRefreshDebounceMs = 60 * 1000;
 const windDirection = degrees => { if (!Number.isFinite(Number(degrees))) return ''; const dirs=['N','NNE','NE','ENE','E','ESE','SE','S','SSW','SW','WSW','W','WNW','NW','NNW']; return dirs[Math.round(Number(degrees)/22.5)%16]; };
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
 const locationKey = location => location?.id ? `id:${location.id}` : `coord:${location?.latitude},${location?.longitude}`;
@@ -147,6 +149,16 @@ function scheduleRefresh(value = '1hr') {
     document.querySelector('#updated').textContent = error.message;
     scheduleRefresh(option.value);
   }), option.ms);
+}
+
+function refreshWhenVisible() {
+  if (document.visibilityState !== 'visible' || !activeLocation) return;
+  const now = Date.now();
+  if (now - lastVisibilityRefreshAt < visibilityRefreshDebounceMs) return;
+  lastVisibilityRefreshAt = now;
+  load().catch(error => {
+    document.querySelector('#updated').textContent = error.message;
+  });
 }
 
 function installRefreshControl() {
@@ -559,6 +571,8 @@ async function start() {
   installRefreshControl();
   initViewTabs();
   installRadarControls();
+  document.addEventListener('visibilitychange', refreshWhenVisible);
+  window.addEventListener('focus', refreshWhenVisible);
   document.querySelector('#favorite-toggle')?.addEventListener('click', toggleCurrentFavorite);
   renderFavorites();
   try {
