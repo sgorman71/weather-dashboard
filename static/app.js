@@ -20,14 +20,26 @@ const weatherText = code => ({0:'Clear',1:'Mainly clear',2:'Partly cloudy',3:'Ov
 window.weatherText = weatherText;
 let tooltipGroup;
 let activeLocation = null;
+let loadedLocation = null;
 const FAVORITES_KEY = 'weather-favorites';
 let radarMap;
 let radarLayer;
 let radarFrames = [];
 let radarHost = '';
 let radarFrameIndex = 0;
+let radarDisplayedFrameIndex = -1;
 let radarTimer;
 let radarSpeed = 1;
+let radarPendingLayer;
+let radarMetadataPromise;
+let radarMetadataLoadedAt = 0;
+let radarLocationKey = '';
+let radarRequestSerial = 0;
+let radarLeafletRetryCount = 0;
+let radarLeafletRetryTimer;
+const radarMetadataCacheMs = 5 * 60 * 1000;
+const radarRequestTimeoutMs = 10 * 1000;
+const radarCrossfadeMs = 400;
 const refreshOptions = [
   { value: '30m', label: '30 minutes', ms: 30 * 60 * 1000 },
   { value: '1hr', label: '1 hour', ms: 60 * 60 * 1000 },
@@ -185,32 +197,60 @@ function initViewTabs() {
   document.querySelectorAll('.view-tab').forEach(button => button.addEventListener('click', () => {
     document.querySelectorAll('.view-tab').forEach(item => item.classList.toggle('active', item === button));
     document.querySelectorAll('.view-panel').forEach(panel => { panel.hidden = panel.id !== button.dataset.view; panel.classList.toggle('active', panel.id === button.dataset.view); });
-    if (button.dataset.view === 'radar-view' && radarMap) setTimeout(() => radarMap.invalidateSize(), 0);
+    if (button.dataset.view === 'radar-view') setTimeout(() => updateRadar(activeLocation || loadedLocation), 0);
   }));
+}
+
+function setRadarStatus(message = '', state = '') {
+  const status = document.querySelector('#radar-status');
+  if (!status) return;
+  status.textContent = message;
+  if (state) status.dataset.state = state;
+  else delete status.dataset.state;
 }
 
 function setRadarFrame(index) {
   if (!radarMap || !radarFrames.length) return;
-  radarFrameIndex = Math.max(0, Math.min(radarFrames.length - 1, Number(index)));
-  const frame = radarFrames[radarFrameIndex];
-  const previousLayer = radarLayer;
-  const nextLayer = L.tileLayer(`${radarHost}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`, {opacity:previousLayer ? 0 : .72, tileSize:256, maxZoom:7, attribution:'RainViewer'}).addTo(radarMap);
-  radarLayer = nextLayer;
-  if (previousLayer) {
-    let finished = false;
-    const reveal = () => {
-      if (finished) return;
-      finished = true;
-      nextLayer.setOpacity(.72);
-      setTimeout(() => { if (radarMap.hasLayer(previousLayer)) radarMap.removeLayer(previousLayer); }, 240);
-    };
-    nextLayer.once('load', reveal);
-    setTimeout(reveal, 800);
-  }
+  const targetIndex = Math.max(0, Math.min(radarFrames.length - 1, Number(index)));
+  radarFrameIndex = targetIndex;
+  const frame = radarFrames[targetIndex];
   const slider = document.querySelector('#radar-slider');
   const timestamp = document.querySelector('#radar-time');
-  if (slider) slider.value = String(radarFrameIndex);
+  if (slider) slider.value = String(targetIndex);
   if (timestamp) timestamp.textContent = new Date(frame.time * 1000).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+  if (radarPendingLayer || targetIndex === radarDisplayedFrameIndex) return;
+  const previousLayer = radarLayer;
+  const nextLayer = L.tileLayer(`${radarHost}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`, {opacity:previousLayer ? 0 : .72, tileSize:256, maxNativeZoom:7, maxZoom:19, className:'radar-frame-layer', attribution:'RainViewer'}).addTo(radarMap);
+  radarPendingLayer = nextLayer;
+  let settled = false;
+  const fail = () => {
+    if (settled || radarPendingLayer !== nextLayer) return;
+    settled = true;
+    radarPendingLayer = undefined;
+    if (radarMap.hasLayer(nextLayer)) radarMap.removeLayer(nextLayer);
+    setRadarStatus(previousLayer ? 'Using last radar frame' : 'Radar tiles unavailable', 'error');
+  };
+  const reveal = () => {
+    if (settled || radarPendingLayer !== nextLayer) return;
+    settled = true;
+    radarPendingLayer = undefined;
+    radarLayer = nextLayer;
+    radarDisplayedFrameIndex = targetIndex;
+    nextLayer.setOpacity(.72);
+    if (previousLayer && previousLayer !== nextLayer) {
+      // Crossfade the old layer out only after the new layer is visible. The
+      // CSS transition keeps Leaflet from presenting a blank compositor frame.
+      previousLayer.setOpacity(0);
+      setTimeout(() => {
+        if (radarMap.hasLayer(previousLayer)) radarMap.removeLayer(previousLayer);
+      }, radarCrossfadeMs + 80);
+    }
+    setRadarStatus('');
+    if (radarFrameIndex !== targetIndex) setTimeout(() => setRadarFrame(radarFrameIndex), 0);
+  };
+  nextLayer.once('load', reveal);
+  nextLayer.once('tileerror', () => setRadarStatus('Loading radar tiles…'));
+  setTimeout(fail, radarRequestTimeoutMs);
 }
 
 function stopRadarAnimation() {
@@ -242,26 +282,81 @@ function installRadarControls() {
   document.querySelector('#radar-speed')?.addEventListener('change', event => { radarSpeed = Number(event.target.value) || 1; restartRadarAnimation(); });
 }
 
-async function updateRadar(location) {
-  if (!location || !window.L) return;
+function ensureRadarMap(location) {
+  if (!location || !window.L) return false;
   const center = [Number(location.latitude), Number(location.longitude)];
   if (!radarMap) {
-    radarMap = L.map('radar-map').setView(center, 8);
+    radarMap = L.map('radar-map', {maxZoom:19}).setView(center, 7);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap contributors'}).addTo(radarMap);
   } else {
     radarMap.setView(center, Math.max(radarMap.getZoom(), 7));
   }
+  setTimeout(() => radarMap?.invalidateSize(), 0);
+  return true;
+}
+
+async function fetchRadarMetadata() {
+  if (radarMetadataPromise) return radarMetadataPromise;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), radarRequestTimeoutMs);
+  radarMetadataPromise = fetch('https://api.rainviewer.com/public/weather-maps.json', {cache:'no-store', signal:controller.signal})
+    .then(response => {
+      if (!response.ok) throw Error(`RainViewer returned HTTP ${response.status}`);
+      return response.json();
+    })
+    .finally(() => {
+      clearTimeout(timeout);
+      radarMetadataPromise = undefined;
+    });
+  return radarMetadataPromise;
+}
+
+async function updateRadar(location) {
+  if (!location || document.querySelector('#radar-view')?.hidden) return;
+  if (!window.L) {
+    setRadarStatus('Loading map library…');
+    if (radarLeafletRetryCount < 5 && !radarLeafletRetryTimer) {
+      radarLeafletRetryCount += 1;
+      radarLeafletRetryTimer = setTimeout(() => {
+        radarLeafletRetryTimer = undefined;
+        updateRadar(location);
+      }, 1000);
+    } else if (radarLeafletRetryCount >= 5) {
+      setRadarStatus('Map library unavailable', 'error');
+    }
+    return;
+  }
+  radarLeafletRetryCount = 0;
   try {
-    const response = await fetch('https://api.rainviewer.com/public/weather-maps.json', {cache:'no-store'});
-    const data = await response.json();
+    if (!ensureRadarMap(location)) return;
+  } catch (_) {
+    setRadarStatus('Map unavailable', 'error');
+    return;
+  }
+  const selectedLocationKey = locationKey(location);
+  if (selectedLocationKey === radarLocationKey && radarFrames.length && Date.now() - radarMetadataLoadedAt < radarMetadataCacheMs) return;
+  const requestSerial = ++radarRequestSerial;
+  setRadarStatus(radarLayer ? 'Checking for newer radar…' : 'Loading radar…');
+  try {
+    let data;
+    try {
+      data = await fetchRadarMetadata();
+    } catch (error) {
+      data = await fetchRadarMetadata();
+    }
+    if (requestSerial !== radarRequestSerial) return;
     radarFrames = data.radar?.past || [];
     radarHost = data.host || '';
+    if (!radarFrames.length || !radarHost) throw Error('RainViewer returned no radar frames');
+    radarMetadataLoadedAt = Date.now();
+    radarLocationKey = selectedLocationKey;
+    radarDisplayedFrameIndex = -1;
     const slider = document.querySelector('#radar-slider');
     if (slider) { slider.max = String(Math.max(0, radarFrames.length - 1)); slider.disabled = !radarFrames.length; }
     stopRadarAnimation();
     setRadarFrame(radarFrames.length - 1);
-  } catch (_) {
-    // Keep the basemap available if the public radar feed is temporarily down.
+  } catch (error) {
+    if (requestSerial === radarRequestSerial) setRadarStatus(radarLayer ? 'Using last radar frame' : 'Radar unavailable', 'error');
   }
 }
 
@@ -508,7 +603,9 @@ async function load(location=activeLocation) {
   setDocumentTitle(locationName);
   renderFavoriteToggle();
   renderFavorites();
-  updateRadar(location || {latitude:data.latitude, longitude:data.longitude});
+  const radarLocation = location || {latitude:data.latitude, longitude:data.longitude, timezone:data.timezone, name:locationName};
+  loadedLocation = radarLocation;
+  if (document.querySelector('#radar-view')?.classList.contains('active') && locationKey(radarLocation) !== radarLocationKey) updateRadar(radarLocation);
   document.querySelector('#source').textContent=`Source: ${data.source}`;document.querySelector('#updated').textContent=`Updated ${new Date(data.fetched_at*1000).toLocaleTimeString()}`;
   document.querySelector('#days').innerHTML=d.time.map((day,i)=>`<article class="day"><div class="date">${fmtDay(day)}</div><div class="temps"><span class="high">${Math.round(d.temperature_2m_max[i])}°</span><span class="divider">|</span><span class="low">${Math.round(d.temperature_2m_min[i])}°</span></div><div class="condition-icon">${weatherIconSvg(d.weather_code[i],true)}</div><div class="condition">${weatherText(d.weather_code[i])}</div><div class="precip"><img class="wu-small-icon" src="https://www.wunderground.com/wu-static/images/icons/rain-drop.0adb3d09.svg" alt="Precipitation"> ${d.precipitation_sum[i].toFixed(2)} in</div><div class="sun"><span><img class="wu-small-icon" src="https://www.wunderground.com/wu-static/images/icons/sunrise.315587f4.svg" alt="Sunrise"> ${fmtTime(d.sunrise[i])}</span><span><img class="wu-small-icon" src="https://www.wunderground.com/wu-static/images/icons/sunset.48c510d4.svg" alt="Sunset"> ${fmtTime(d.sunset[i])}</span></div></article>`).join('');
   renderAstronomy(d, marine);

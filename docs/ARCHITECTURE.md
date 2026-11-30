@@ -60,4 +60,4 @@ The tide chart maps marine hourly timestamps to forecast hourly timestamps. It c
 
 ## Radar model
 
-Leaflet renders an OpenStreetMap base layer and RainViewer radar tiles. RainViewer’s public JSON provides recent past frames. Each frame is loaded as a Leaflet tile layer; animation keeps the current layer visible while preloading the next layer, then crossfades and removes the old layer. The selected location controls the map center. Radar state is client-side and refreshed whenever the dashboard reloads.
+Leaflet lazily renders an OpenStreetMap base layer and RainViewer radar tiles when the Radar tab is opened. RainViewer’s public JSON provides recent past frames and is cached client-side for five minutes. Each frame is loaded as a Leaflet tile layer; the last successful frame remains visible while a replacement loads, and stale pending layers are discarded. The selected location controls the map center. RainViewer tiles use their public native zoom limit while the Leaflet map remains zoomable and upscales the radar overlay beyond that limit. Metadata/tile failures produce a visible status while preserving the base map or last good radar frame.

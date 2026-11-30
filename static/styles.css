@@ -29,7 +29,10 @@ h1 { margin:5px 0 0; font-size:27px; }
 .radar-controls select { padding:5px 26px 5px 8px; }
 .radar-controls input[type="range"] { flex:1; accent-color:var(--accent); }
 .radar-controls span { min-width:78px; color:var(--muted); font-size:12px; text-align:right; }
+.radar-controls .radar-status { min-width:0; flex:0 1 auto; color:var(--muted); text-align:left; }
+.radar-controls .radar-status[data-state="error"] { color:#f29b9b; }
 .radar-map { height:744px; min-height:432px; background:#202326; }
+.radar-frame-layer { backface-visibility:hidden; transform:translateZ(0); transition:opacity 400ms linear; will-change:opacity; }
 .radar-legend { padding:12px 14px 10px; background:var(--bg); border-top:1px solid #34383b; color:var(--muted); font-size:11px; }
 .radar-legend-row { display:grid; grid-template-columns:110px minmax(180px, 1fr); gap:6px 10px; align-items:center; max-width:760px; margin:0 auto 9px; }
 .radar-legend-label { color:#e5e8ea; font-weight:600; font-size:12px; }

@@ -26,7 +26,7 @@ The service is configured with `restart: unless-stopped`.
 2. Confirm the default location loads and the page title ends in `Weather`.
 3. Search for another location and verify the URL changes to `?id=...`.
 4. Switch between Forecast and Radar.
-5. In Radar, verify the map is centered on the selected location, the latest frame loads, the slider works, and Play/Pause and speed changes work.
+5. In Radar, verify the map initializes when the tab opens, is centered on the selected location, the latest frame loads, the slider works, and Play/Pause and speed changes work. If the radar provider is unavailable, verify that a visible status appears and the base map or last successful frame remains usable.
 6. Test an inland location such as San Antonio and confirm Tide height is absent.
 7. Return to Plymouth or another coastal location and confirm the tide chart appears.
 8. Hover each chart and verify the crosshair and units in the tooltips.
@@ -51,9 +51,9 @@ Leaflet CSS must load before the map initializes. Check the browser network cons
 docker compose up -d --build
 ```
 
-### Radar does not animate
+### Radar does not load or animate
 
-The free RainViewer feed supplies recent past frames only. Check that `https://api.rainviewer.com/public/weather-maps.json` returns a JSON response with `radar.past`. A temporary provider outage should leave the base map usable.
+The free RainViewer feed supplies recent past frames only. Check that `https://api.rainviewer.com/public/weather-maps.json` returns a JSON response with `radar.past`. The Radar tab initializes lazily and reports metadata, map-library, and tile failures in its controls. A temporary provider outage should leave the base map or last successful radar frame usable.
 
 ### Tide chart appears for an inland location
 
