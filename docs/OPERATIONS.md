@@ -40,12 +40,14 @@ The service is configured with `restart: unless-stopped`.
 14. Confirm the tide chart, when present, is a blue line without shaded area fill.
 15. Click the star beside a location name and confirm it turns gold, appears in Favorites, and remains after refresh. Select a favorite to change location and confirm the URL changes to its numeric ID; use Delete to remove it without changing the current forecast.
 16. Confirm the Forecast and moon tables, chart cards/legend gutters, Favorites panel, and Radar controls/legend match the page background; the radar map itself should retain its map surface. Confirm Favorites rows span the table width and Delete buttons are red.
-17. Compare the forecast-day and moon-day boundaries with the vertical day lines and day/night shading in every chart; all ten columns should remain aligned from left to right, including when the first hourly sample is later than local midnight.
-18. Confirm the Cloud Cover area fill rises from the 0% baseline to the gray line and never forms a diagonal bridge across missing samples.
-19. Open Sources and confirm the provider cards remain horizontally aligned when the browser is resized; order controls, provider details, key fields, and Save/Test buttons should remain separated.
-20. Verify configured keys appear only as masked dots, unconfigured required keys say `No key configured`, and no API key value is returned in the page or API response.
-21. Change a source order, enabled state, or key, save it, return to Forecast, and confirm the forecast cards and all charts regenerate.
-22. Restart or rebuild the container and confirm the Sources configuration remains present. If no enabled provider can return data on an initial load, confirm the app opens Sources with the source-configuration warning.
+17. Confirm the provider attribution appears above the tabs, links to the active provider, labels fallback/stale states correctly, and has visible spacing before the tab controls.
+18. Compare the forecast-day and moon-day boundaries with the vertical day lines and day/night shading in every chart; all ten columns should remain aligned from left to right, including when the first hourly sample is later than local midnight.
+19. Confirm the Cloud Cover area fill rises from the 0% baseline to the gray line and never forms a diagonal bridge across missing samples.
+20. Open Sources and confirm the provider cards remain horizontally aligned when the browser is resized; order controls, provider details, key fields, and Save/Test buttons should remain separated.
+21. Verify configured keys appear only as masked dots, unconfigured required keys say `No key configured`, and no API key value is returned in the page or API response.
+22. Change a source order, enabled state, or key, save it, return to Forecast, and confirm the forecast cards and all charts regenerate.
+23. Restart or rebuild the container and confirm the Sources configuration remains present. If no enabled provider can return data on an initial load, confirm the app opens Sources with the source-configuration warning.
+24. Click Forecast after visiting each other tab and confirm the cards and every chart redraw; confirm Refresh now immediately requests fresh provider data even when a recent forecast is cached; also confirm the selected automatic interval and tab visibility refresh perform a forced provider request.
 
 ## Common problems
 

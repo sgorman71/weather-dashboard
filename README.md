@@ -49,6 +49,7 @@ The Sources tab enables or disables providers, changes primary/fallback order, a
 - Tide chart and tide events only when the marine response contains usable data; inland locations hide the tide chart. Tide height is shown as a blue line without area fill.
 - Forecast, Radar, Favorites, and Sources tabs with an interactive radar map, local location management, and configurable forecast providers.
 - Sources configuration with provider enablement, priority ordering, API-key entry and masking, official key links, per-provider testing, and Save controls.
+- The active forecast provider is attributed above the tabs with a link to its source; fallback and stale-data states are labeled when applicable, with clear spacing from the tab controls.
 - Radar playback with Play/Pause, 0.5×/1×/2×/4× speed, timeline scrubbing, and smooth frame crossfades.
 - URL-persistent locations using Open-Meteo/GeoNames-style numeric IDs, for example `/?id=4947597`.
 - Favorite locations stored locally in the browser, with a grey/gold star toggle beside the current location and a selectable/deletable Favorites tab.
@@ -107,7 +108,7 @@ Edit the environment values in `docker-compose.yml` to change the startup defaul
 | `WEATHERAPI_KEY` | Optional server-side WeatherAPI.com fallback key |
 | `PIRATEWEATHER_KEY` | Optional server-side Pirate Weather key |
 
-Forecast and marine responses are cached server-side for ten minutes; browser assets and API responses are served with no-cache headers so local UI changes appear after refresh. Source settings changed in the Sources tab are persisted in the local Docker data volume and are not written to the repository. API keys are stored only in that local volume, are never returned to the browser, and can be initially seeded through environment variables. If every enabled source fails, the last successful cached forecast is served with a stale-data notice. WeatherAPI.com is requested for ten days, subject to the account plan’s limit, while NOAA/NWS provides up to seven days in the United States.
+Forecast and marine responses are cached server-side for ten minutes; browser assets and API responses are served with no-cache headers so local UI changes appear after refresh. Clicking Forecast always rebuilds the cards and charts after the panel becomes visible; the Refresh now button, scheduled refreshes, and visibility refreshes additionally bypass the forecast cache and query the configured providers again. Source settings changed in the Sources tab are persisted in the local Docker data volume and are not written to the repository. API keys are stored only in that local volume, are never returned to the browser, and can be initially seeded through environment variables. If every enabled source fails, the last successful cached forecast is served with a stale-data notice. WeatherAPI.com is requested for ten days, subject to the account plan’s limit, while NOAA/NWS provides up to seven days in the United States.
 
 If the initial forecast request cannot obtain data from any enabled provider and no stale cache exists, the app opens the Sources tab and displays a configuration warning above the provider list. Returning to Forecast after changing source settings triggers a full forecast and chart rebuild.
 

@@ -167,7 +167,7 @@ function setDocumentTitle(locationName) {
 function scheduleRefresh(value = '1hr') {
   const option = refreshOptions.find(item => item.value === value) || refreshOptions[1];
   clearTimeout(refreshTimer);
-  refreshTimer = setTimeout(() => load().catch(error => {
+  refreshTimer = setTimeout(() => load(activeLocation, {force: true}).catch(error => {
     document.querySelector('#updated').textContent = error.message;
     scheduleRefresh(option.value);
   }), option.ms);
@@ -178,7 +178,7 @@ function refreshWhenVisible() {
   const now = Date.now();
   if (now - lastVisibilityRefreshAt < visibilityRefreshDebounceMs) return;
   lastVisibilityRefreshAt = now;
-  load().catch(error => {
+  load(activeLocation, {force: true}).catch(error => {
     document.querySelector('#updated').textContent = error.message;
   });
 }
@@ -208,10 +208,11 @@ function initViewTabs() {
     document.querySelectorAll('.view-tab').forEach(item => item.classList.toggle('active', item === button));
     document.querySelectorAll('.view-panel').forEach(panel => { panel.hidden = panel.id !== button.dataset.view; panel.classList.toggle('active', panel.id === button.dataset.view); });
     if (button.dataset.view === 'radar-view') setTimeout(() => updateRadar(activeLocation || loadedLocation), 0);
-    if (button.dataset.view === 'forecast-view' && sourceSettingsDirty && activeLocation) {
+    if (button.dataset.view === 'forecast-view' && activeLocation) {
       const updatedLocation = activeLocation;
-      document.querySelector('#updated').textContent = 'Reloading forecast…';
-      load(updatedLocation).then(() => { sourceSettingsDirty = false; }).catch(error => { document.querySelector('#updated').textContent = error.message; });
+      const forceProviderRefresh = sourceSettingsDirty;
+      document.querySelector('#updated').textContent = forceProviderRefresh ? 'Reloading forecast…' : 'Redrawing forecast…';
+      load(updatedLocation, {force: forceProviderRefresh}).then(() => { sourceSettingsDirty = false; }).catch(error => { document.querySelector('#updated').textContent = error.message; });
     }
   }));
 }
@@ -689,8 +690,10 @@ function bindChartHover(wrap, canvas, hourly, bounds) {
 
 function addChart(title, series, hourly, daily) { const card=document.createElement('section');card.className='chart-card';card.innerHTML=`<div class="chart-wrap"><canvas></canvas><div class="tip"></div></div><div class="legend">${series.map(s=>`<span><i style="background:${s.color}"></i>${s.legend || s.name}</span>`).join('')}</div>`;document.querySelector('#charts').append(card);drawChart(card.querySelector('canvas'),title,series,hourly,daily); }
 
-async function load(location=activeLocation) {
-  const params = location ? `?lat=${encodeURIComponent(location.latitude)}&lon=${encodeURIComponent(location.longitude)}&tz=${encodeURIComponent(location.timezone)}&name=${encodeURIComponent(location.displayName)}` : '';
+async function load(location=activeLocation, options={}) {
+  const query = location ? new URLSearchParams({lat: location.latitude, lon: location.longitude, tz: location.timezone, name: location.displayName || location.name || 'Selected location'}) : new URLSearchParams();
+  if (options.force) query.set('force', '1');
+  const params = query.toString() ? `?${query.toString()}` : '';
   const response=await fetch(`/api/forecast${params}`); const data=await response.json(); if(data.error) throw Error(data.error);
   let marine=null;
   try {
@@ -809,7 +812,7 @@ async function start() {
   if (!activeLocation) {
     try { activeLocation=JSON.parse(localStorage.getItem('weather-location')||'null'); } catch (_) { activeLocation=null; }
   }
-  document.querySelector('#refresh').onclick=()=>load().catch(e=>alert(e.message));
+  document.querySelector('#refresh').onclick=()=>load(activeLocation, {force: true}).catch(e=>alert(e.message));
   load().catch(e=>{document.querySelector('#location').textContent='Forecast unavailable';document.querySelector('#updated').textContent=e.message;showSourceConfigAlert();});
 }
 

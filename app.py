@@ -311,12 +311,12 @@ def fetch_pirate_weather(location, now):
 SOURCE_FETCHERS = {"open-meteo": fetch_open_meteo, "weatherapi": fetch_weatherapi, "nws": fetch_nws, "pirate-weather": fetch_pirate_weather}
 
 
-def fetch_forecast(location=None):
+def fetch_forecast(location=None, force=False):
     location = location or default_location()
     cache_key = location_cache_key(location)
     now = time.time()
     cached = cache.get(cache_key)
-    if cached and now - cached["at"] < CACHE_SECONDS:
+    if cached and not force and now - cached["at"] < CACHE_SECONDS:
         return cached["data"]
     errors = []
     providers = [(source, SOURCE_FETCHERS[source]) for source in source_order if source_settings[source]["enabled"]]
@@ -530,7 +530,8 @@ class Handler(SimpleHTTPRequestHandler):
                         "timezone": query.get("tz", ["GMT"])[0],
                         "name": query.get("name", ["Selected location"])[0],
                     }
-                body = json.dumps(fetch_forecast(location)).encode()
+                force = query.get("force", ["0"])[0].lower() in {"1", "true", "yes"}
+                body = json.dumps(fetch_forecast(location, force=force)).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Cache-Control", "no-store")
