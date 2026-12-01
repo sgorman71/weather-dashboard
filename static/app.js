@@ -1,4 +1,5 @@
 const colors = { temp:'#e04444', feels:'#ad5bb8', dew:'#6ca653', precip:'#4faee4', humidity:'#4faee4', cloud:'#c8c8c8', pressure:'#6ca653', wind:'#3d78d4' };
+const forecastDisplayDays = 10;
 // Open-Meteo returns daily dates as calendar values (YYYY-MM-DD), not
 // instants in time. Parsing those strings with Date treats them as midnight
 // UTC, which moves them to the previous evening in North American timezones.
@@ -16,11 +17,12 @@ const fmtDay = value => {
   }).replace(',', '');
 };
 const fmtTime = s => new Date(s).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
-const weatherText = code => ({0:'Clear',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Rime fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',71:'Light snow',73:'Snow',75:'Heavy snow',80:'Rain showers',81:'Rain showers',82:'Heavy showers',95:'Thunderstorm'})[code] || '—';
+const weatherText = code => ({0:'Clear',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Rime fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Heavy freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Heavy freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',80:'Rain showers',81:'Rain showers',82:'Heavy showers',85:'Snow showers',86:'Heavy snow showers',95:'Thunderstorm',96:'Thunderstorm with hail',99:'Thunderstorm with heavy hail'})[code] || '—';
 window.weatherText = weatherText;
 let tooltipGroup;
 let activeLocation = null;
 let loadedLocation = null;
+let sourceSettingsDirty = false;
 const FAVORITES_KEY = 'weather-favorites';
 let radarMap;
 let radarLayer;
@@ -128,7 +130,15 @@ function tideEvents(marine, timeZone) {
 
 function renderAstronomy(daily, marine) {
   const astronomy=document.querySelector('#astronomy');
-  astronomy.innerHTML=`<section class="astronomy-card"><div class="astronomy-scroll"><div class="astronomy-grid">${daily.time.map((day,index)=>{const phase=phaseInfo(daily.moon_phase?.[index]);return `<article class="astronomy-day"><div class="date">${fmtDay(day)}</div><div class="moon-phase"><span class="moon-symbol" aria-hidden="true">${phase.icon}</span><span>${escapeHtml(phase.name)}</span></div><div class="moon-times"><span><span class="moon-time-icon" aria-hidden="true">☾</span>${daily.moonrise?.[index]?fmtTime(daily.moonrise[index]):'—'}</span><span><span class="moon-time-icon" aria-hidden="true">☽</span>${daily.moonset?.[index]?fmtTime(daily.moonset[index]):'—'}</span></div></article>`;}).join('')}</div></div></section>`;
+  const availableDays = daily.time || [];
+  const cards = availableDays.map((day,index)=>{const phase=phaseInfo(daily.moon_phase?.[index]);return `<article class="astronomy-day"><div class="date">${fmtDay(day)}</div><div class="moon-phase"><span class="moon-symbol" aria-hidden="true">${phase.icon}</span><span>${escapeHtml(phase.name)}</span></div><div class="moon-times"><span><span class="moon-time-icon" aria-hidden="true">☾</span>${daily.moonrise?.[index]?fmtTime(daily.moonrise[index]):'—'}</span><span><span class="moon-time-icon" aria-hidden="true">☽</span>${daily.moonset?.[index]?fmtTime(daily.moonset[index]):'—'}</span></div></article>`;});
+  if (availableDays.length && availableDays.length < forecastDisplayDays) {
+    for (let index = availableDays.length; index < forecastDisplayDays; index += 1) {
+      const day = addLocalDays(availableDays[0], index);
+      cards.push(`<article class="astronomy-day unavailable-day"><div class="date">${fmtDay(day)}</div><div class="moon-phase"><span class="moon-symbol" aria-hidden="true">—</span><span>Unavailable</span></div><div class="moon-times">—</div></article>`);
+    }
+  }
+  astronomy.innerHTML=`<section class="astronomy-card"><div class="astronomy-scroll"><div class="astronomy-grid">${cards.join('')}</div></div></section>`;
 }
 
 function setLocationUrl(location) {
@@ -198,7 +208,89 @@ function initViewTabs() {
     document.querySelectorAll('.view-tab').forEach(item => item.classList.toggle('active', item === button));
     document.querySelectorAll('.view-panel').forEach(panel => { panel.hidden = panel.id !== button.dataset.view; panel.classList.toggle('active', panel.id === button.dataset.view); });
     if (button.dataset.view === 'radar-view') setTimeout(() => updateRadar(activeLocation || loadedLocation), 0);
+    if (button.dataset.view === 'forecast-view' && sourceSettingsDirty && activeLocation) {
+      const updatedLocation = activeLocation;
+      document.querySelector('#updated').textContent = 'Reloading forecast…';
+      load(updatedLocation).then(() => { sourceSettingsDirty = false; }).catch(error => { document.querySelector('#updated').textContent = error.message; });
+    }
   }));
+}
+
+function showSourceConfigAlert() {
+  const alert = document.querySelector('#source-config-alert');
+  if (alert) alert.hidden = false;
+  document.querySelector('[data-view="sources-view"]')?.click();
+}
+
+async function installSourceTests() {
+  const list = document.querySelector('#source-list');
+  if (!list) return;
+  let config;
+  try {
+    const response = await fetch('/api/sources', {cache:'no-store'});
+    config = await response.json();
+    if (!response.ok || config.error) throw Error(config.error || 'Unable to load source settings.');
+  } catch (error) {
+    list.innerHTML = `<p class="source-result error">${escapeHtml(error.message)}</p>`;
+    return;
+  }
+  const render = () => {
+    list.innerHTML = `<div class="source-actions"><button type="button" id="save-sources">Save source settings</button><span id="source-save-status" class="source-save-status" aria-live="polite">Changes apply to the next forecast request.</span></div>` + config.sources.map((source,index) => `<article class="source-card" data-source-card="${source.id}"><div class="source-order"><strong>${index + 1}</strong><div class="source-order-buttons"><button type="button" class="source-move" data-direction="up" data-source="${source.id}" aria-label="Move ${escapeHtml(source.name)} earlier" ${index === 0 ? 'disabled' : ''}>↑</button><button type="button" class="source-move" data-direction="down" data-source="${source.id}" aria-label="Move ${escapeHtml(source.name)} later" ${index === config.sources.length - 1 ? 'disabled' : ''}>↓</button></div></div><div class="source-info"><h3>${escapeHtml(source.name)}</h3><p>${escapeHtml(source.description)}</p><label class="source-enabled"><input type="checkbox" data-enabled="${source.id}" ${source.enabled ? 'checked' : ''}> Enabled</label></div><div class="source-settings">${source.requires_key ? `<label class="source-key-label" for="source-key-${source.id}">API key <span>(required)</span> <a class="source-key-link" href="${escapeHtml(source.key_url)}" target="_blank" rel="noreferrer">Get an API key</a></label><input id="source-key-${source.id}" class="source-key" data-key="${source.id}" type="password" autocomplete="off" placeholder="${source.key_configured ? '••••••••••••' : 'No key configured'}">` : '<span class="source-no-key">No API key required</span>'}<div class="source-result" id="source-result-${source.id}" aria-live="polite"></div><button type="button" class="source-save" data-source="${source.id}">Save</button><button type="button" class="source-test" data-source="${source.id}">Test API</button></div></article>`).join('');
+    bindSourceControls();
+  };
+  const saveSourceSettings = async () => {
+    config.sources.forEach(source => { const input = document.querySelector(`[data-key="${source.id}"]`); if (input?.value) source.key = input.value; });
+    const response = await fetch('/api/sources', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(config)});
+    const data = await response.json();
+    if (!response.ok || data.error) throw Error(data.error || 'Unable to save source settings.');
+    config = data;
+    sourceSettingsDirty = true;
+    return data;
+  };
+  const bindSourceControls = () => {
+    list.querySelectorAll('.source-move').forEach(button => button.addEventListener('click', () => {
+      const index = config.sources.findIndex(source => source.id === button.dataset.source);
+      const target = button.dataset.direction === 'up' ? index - 1 : index + 1;
+      if (index < 0 || target < 0 || target >= config.sources.length) return;
+      [config.sources[index], config.sources[target]] = [config.sources[target], config.sources[index]];
+      sourceSettingsDirty = true;
+      render();
+    }));
+    list.querySelectorAll('[data-enabled]').forEach(input => input.addEventListener('change', () => {
+      const source = config.sources.find(item => item.id === input.dataset.enabled); if (source) source.enabled = input.checked;
+      sourceSettingsDirty = true;
+    }));
+    list.querySelectorAll('.source-save').forEach(button => button.addEventListener('click', async () => {
+      const status = document.querySelector('#source-save-status');
+      button.disabled = true; if (status) status.textContent = `Saving ${button.dataset.source}…`;
+      try { await saveSourceSettings(); if (status) status.textContent = 'Saved. Return to Forecast to reload the charts.'; }
+      catch (error) { if (status) status.textContent = error.message; }
+      finally { button.disabled = false; }
+    }));
+    list.querySelectorAll('.source-test').forEach(button => button.addEventListener('click', async () => {
+      const source = button.dataset.source; const result = document.querySelector(`#source-result-${source}`); const location = activeLocation || loadedLocation;
+      const params = new URLSearchParams({source, lat:location?.latitude || '', lon:location?.longitude || '', tz:location?.timezone || '', name:location?.displayName || location?.name || 'Selected location'});
+      button.disabled = true; if (result) { result.className = 'source-result pending'; result.textContent = 'Testing…'; }
+      try {
+        const keyInput = document.querySelector(`[data-key="${source}"]`);
+        if (keyInput?.value) {
+          if (result) result.textContent = 'Saving key and testing…';
+          await saveSourceSettings();
+        }
+        const response = await fetch(`/api/source-test?${params.toString()}`, {cache:'no-store'}); const data = await response.json(); if (!response.ok || data.error) throw Error(data.error || 'Source test failed.'); if (result) { result.className = `source-result ${data.status}`; result.textContent = `${data.status === 'ok' ? 'Available' : data.status === 'not_configured' ? 'Not configured' : 'Unavailable'} — ${data.detail}${data.latency_ms ? ` (${data.latency_ms} ms)` : ''}`; }
+      }
+      catch (error) { if (result) { result.className = 'source-result error'; result.textContent = error.message; } }
+      finally { button.disabled = false; }
+    }));
+    document.querySelector('#save-sources')?.addEventListener('click', async () => {
+      const saveButton = document.querySelector('#save-sources'); const status = document.querySelector('#source-save-status');
+      config.sources.forEach(source => { const input = document.querySelector(`[data-key="${source.id}"]`); if (input?.value) source.key = input.value; });
+      saveButton.disabled = true; status.textContent = 'Saving…';
+      try { await saveSourceSettings(); status.textContent = 'Saved. Return to Forecast to reload the charts.'; render(); }
+      catch (error) { status.textContent = error.message; saveButton.disabled = false; }
+    });
+  };
+  render();
 }
 
 function setRadarStatus(message = '', state = '') {
@@ -426,6 +518,13 @@ function nextLocalDate(value) {
   return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-${String(next.getUTCDate()).padStart(2, '0')}`;
 }
 
+function addLocalDays(value, days) {
+  const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return null;
+  const next = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + Number(days)));
+  return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-${String(next.getUTCDate()).padStart(2, '0')}`;
+}
+
 // The forecast and moon rows are laid out as complete local calendar days.
 // Charts must use the same boundaries instead of the first/last hourly sample,
 // otherwise a series that begins partway through the first day drifts against
@@ -436,7 +535,8 @@ function chartTimeBounds(daily, hourly) {
   const lastDay = daily?.time?.[(daily.time.length || 1) - 1];
   const start = SolarChart.toEpoch(firstDay, timeZone);
   const nextDay = nextLocalDate(lastDay);
-  const end = SolarChart.toEpoch(nextDay, timeZone);
+  const displayEnd = addLocalDays(firstDay, forecastDisplayDays);
+  const end = SolarChart.toEpoch(displayEnd || nextDay, timeZone);
   if (Number.isFinite(start) && Number.isFinite(end) && end > start) return {start, end, timeZone};
   const hourlyTimes = (hourly?.time || []).map(value => SolarChart.toEpoch(value, timeZone)).filter(Number.isFinite);
   return {start: hourlyTimes[0], end: hourlyTimes[hourlyTimes.length - 1], timeZone};
@@ -478,7 +578,7 @@ function drawChart(canvas, title, series, hourly, daily) {
     ctx.stroke();
     ctx.restore();
   }
-  daily.time.forEach(day=>{let ix=plotLeft+(SolarChart.toEpoch(day, bounds.timeZone)-bounds.start)/(bounds.end-bounds.start)*plotWidth;ctx.strokeStyle='#3c4145';ctx.beginPath();ctx.moveTo(ix,0);ctx.lineTo(ix,h);ctx.stroke();});
+  Array.from({length:forecastDisplayDays},(_,index)=>addLocalDays(daily.time[0],index)).forEach(day=>{let ix=plotLeft+(SolarChart.toEpoch(day, bounds.timeZone)-bounds.start)/(bounds.end-bounds.start)*plotWidth;ctx.strokeStyle='#3c4145';ctx.beginPath();ctx.moveTo(ix,0);ctx.lineTo(ix,h);ctx.stroke();});
   const tracePoints = (context, points, smooth, moveToStart = true) => {
     if (!points.length) return;
     if (moveToStart) context.moveTo(points[0][0], points[0][1]);
@@ -606,8 +706,32 @@ async function load(location=activeLocation) {
   const radarLocation = location || {latitude:data.latitude, longitude:data.longitude, timezone:data.timezone, name:locationName};
   loadedLocation = radarLocation;
   if (document.querySelector('#radar-view')?.classList.contains('active') && locationKey(radarLocation) !== radarLocationKey) updateRadar(radarLocation);
-  document.querySelector('#source').textContent=`Source: ${data.source}`;document.querySelector('#updated').textContent=`Updated ${new Date(data.fetched_at*1000).toLocaleTimeString()}`;
-  document.querySelector('#days').innerHTML=d.time.map((day,i)=>`<article class="day"><div class="date">${fmtDay(day)}</div><div class="temps"><span class="high">${Math.round(d.temperature_2m_max[i])}°</span><span class="divider">|</span><span class="low">${Math.round(d.temperature_2m_min[i])}°</span></div><div class="condition-icon">${weatherIconSvg(d.weather_code[i],true)}</div><div class="condition">${weatherText(d.weather_code[i])}</div><div class="precip"><img class="wu-small-icon" src="https://www.wunderground.com/wu-static/images/icons/rain-drop.0adb3d09.svg" alt="Precipitation"> ${d.precipitation_sum[i].toFixed(2)} in</div><div class="sun"><span><img class="wu-small-icon" src="https://www.wunderground.com/wu-static/images/icons/sunrise.315587f4.svg" alt="Sunrise"> ${fmtTime(d.sunrise[i])}</span><span><img class="wu-small-icon" src="https://www.wunderground.com/wu-static/images/icons/sunset.48c510d4.svg" alt="Sunset"> ${fmtTime(d.sunset[i])}</span></div></article>`).join('');
+  const dataStatus = document.querySelector('#data-status');
+  if (dataStatus) {
+    dataStatus.hidden = !data.stale;
+    dataStatus.textContent = data.stale ? `Weather data is stale. Last updated ${new Date(data.fetched_at*1000).toLocaleString()}. Fresh providers are currently unavailable.` : '';
+    dataStatus.className = data.stale ? 'data-status stale' : 'data-status';
+  }
+  document.querySelector('#source').textContent=`Source: ${data.source}${data.coverage_note ? ` — ${data.coverage_note}` : ''}`;
+  const attribution = document.querySelector('#data-attribution');
+  if (attribution) {
+    const staleRemoved = String(data.source || '').replace(/ \(stale cache\)$/, '');
+    const isFallback = / fallback$/.test(staleRemoved);
+    const provider = staleRemoved.replace(/ fallback$/, '');
+    const urls = {'Open-Meteo':'https://open-meteo.com/', 'WeatherAPI.com':'https://www.weatherapi.com/', 'NOAA/NWS':'https://www.weather.gov/', 'Pirate Weather':'https://pirateweather.net/'};
+    const url = urls[provider];
+    attribution.innerHTML = url ? `Weather data by <a href="${url}" target="_blank" rel="noreferrer">${escapeHtml(provider)}</a>${isFallback ? ' (fallback)' : ''}.` : `Weather data by ${escapeHtml(provider)}${isFallback ? ' (fallback)' : ''}.`;
+  }
+  document.querySelector('#updated').textContent=`Updated ${new Date(data.fetched_at*1000).toLocaleTimeString()}`;
+  const availableDays = d.time || [];
+  const dayCards = availableDays.map((day,i)=>`<article class="day"><div class="date">${fmtDay(day)}</div><div class="temps"><span class="high">${Math.round(d.temperature_2m_max[i])}°</span><span class="divider">|</span><span class="low">${Math.round(d.temperature_2m_min[i])}°</span></div><div class="condition-icon">${weatherIconSvg(d.weather_code[i],true)}</div><div class="condition">${weatherText(d.weather_code[i])}</div><div class="precip"><img class="wu-small-icon" src="https://www.wunderground.com/wu-static/images/icons/rain-drop.0adb3d09.svg" alt="Precipitation"> ${d.precipitation_sum[i].toFixed(2)} in</div><div class="sun"><span><img class="wu-small-icon" src="https://www.wunderground.com/wu-static/images/icons/sunrise.315587f4.svg" alt="Sunrise"> ${fmtTime(d.sunrise[i])}</span><span><img class="wu-small-icon" src="https://www.wunderground.com/wu-static/images/icons/sunset.48c510d4.svg" alt="Sunset"> ${fmtTime(d.sunset[i])}</span></div></article>`);
+  if (availableDays.length && availableDays.length < forecastDisplayDays) {
+    for (let index = availableDays.length; index < forecastDisplayDays; index += 1) {
+      const day = addLocalDays(availableDays[0], index);
+      dayCards.push(`<article class="day unavailable-day"><div class="date">${fmtDay(day)}</div><div class="unavailable-label">Forecast unavailable</div></article>`);
+    }
+  }
+  document.querySelector('#days').innerHTML=dayCards.join('');
   renderAstronomy(d, marine);
   document.querySelector('#charts').innerHTML='';
   tooltipGroup?.clear();
@@ -667,6 +791,7 @@ async function resolveUrlLocation() {
 async function start() {
   installRefreshControl();
   initViewTabs();
+  await installSourceTests();
   installRadarControls();
   document.addEventListener('visibilitychange', refreshWhenVisible);
   window.addEventListener('focus', refreshWhenVisible);
@@ -685,7 +810,7 @@ async function start() {
     try { activeLocation=JSON.parse(localStorage.getItem('weather-location')||'null'); } catch (_) { activeLocation=null; }
   }
   document.querySelector('#refresh').onclick=()=>load().catch(e=>alert(e.message));
-  load().catch(e=>{document.querySelector('#location').textContent='Forecast unavailable';document.querySelector('#updated').textContent=e.message;});
+  load().catch(e=>{document.querySelector('#location').textContent='Forecast unavailable';document.querySelector('#updated').textContent=e.message;showSourceConfigAlert();});
 }
 
 start();

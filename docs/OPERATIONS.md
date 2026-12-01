@@ -10,6 +10,8 @@ docker compose up -d --build
 
 The service listens on port `8787`. To use a different host port, change the left side of the port mapping in `docker-compose.yml`.
 
+Source settings and API keys are stored in the named `weather-dashboard-data` Docker volume. Rebuilding or restarting the service preserves them. Avoid `docker compose down -v`, which removes the volume and its saved source configuration.
+
 ## Stop and inspect
 
 ```sh
@@ -40,6 +42,10 @@ The service is configured with `restart: unless-stopped`.
 16. Confirm the Forecast and moon tables, chart cards/legend gutters, Favorites panel, and Radar controls/legend match the page background; the radar map itself should retain its map surface. Confirm Favorites rows span the table width and Delete buttons are red.
 17. Compare the forecast-day and moon-day boundaries with the vertical day lines and day/night shading in every chart; all ten columns should remain aligned from left to right, including when the first hourly sample is later than local midnight.
 18. Confirm the Cloud Cover area fill rises from the 0% baseline to the gray line and never forms a diagonal bridge across missing samples.
+19. Open Sources and confirm the provider cards remain horizontally aligned when the browser is resized; order controls, provider details, key fields, and Save/Test buttons should remain separated.
+20. Verify configured keys appear only as masked dots, unconfigured required keys say `No key configured`, and no API key value is returned in the page or API response.
+21. Change a source order, enabled state, or key, save it, return to Forecast, and confirm the forecast cards and all charts regenerate.
+22. Restart or rebuild the container and confirm the Sources configuration remains present. If no enabled provider can return data on an initial load, confirm the app opens Sources with the source-configuration warning.
 
 ## Common problems
 
@@ -61,7 +67,7 @@ Check that missing marine values remain `null`/`NaN` in `static/app.js`. Do not 
 
 ### Browser appears to show old styling
 
-The server sends no-cache headers and the assets use versioned query strings. Rebuild the container and use a hard reload (`Cmd+Shift+R` on macOS).
+The server sends no-cache headers and the assets use versioned query strings. Rebuild the container and use a hard reload (`Cmd+Shift+R` on macOS). The Sources bundle is cache-busted when its layout changes.
 
 ### Y-axis labels repeat or lose useful precision
 
@@ -69,4 +75,4 @@ Chart axes are intentionally data-aware. `chartAxis()` selects a readable tick i
 
 ## External-service notes
 
-This dashboard depends on public services at runtime. Open-Meteo supplies forecast and marine data; RainViewer supplies radar metadata and tiles; OpenStreetMap supplies base tiles; and Leaflet is loaded from a CDN. These services can change availability or response details, so preserve graceful failure behavior when modifying the integrations.
+This dashboard depends on public services at runtime. Configurable forecast providers are Open-Meteo, WeatherAPI.com, NOAA/NWS, and Pirate Weather; Open-Meteo also supplies marine data; RainViewer supplies radar metadata and tiles; OpenStreetMap supplies base tiles; and Leaflet is loaded from a CDN. WeatherAPI.com is requested for ten days when the account plan permits it, NOAA/NWS supplies up to seven days, and Pirate Weather supplies today plus the next seven days in its daily block. These services can change availability or response details, so preserve graceful failure behavior when modifying the integrations.

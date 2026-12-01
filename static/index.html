@@ -28,10 +28,13 @@
         <button id="refresh" type="button">Refresh now</button>
       </div>
     </header>
+    <div id="data-status" class="data-status" role="status" aria-live="polite" hidden></div>
+    <div id="data-attribution" class="source-attribution" aria-live="polite"></div>
     <nav class="view-tabs" aria-label="Dashboard views">
       <button type="button" class="view-tab active" data-view="forecast-view">Forecast</button>
       <button type="button" class="view-tab" data-view="radar-view">Radar</button>
       <button type="button" class="view-tab" data-view="favorites-view">Favorites</button>
+      <button type="button" class="view-tab" data-view="sources-view">Sources</button>
     </nav>
     <div id="forecast-view" class="view-panel active">
       <section id="days" class="days"></section>
@@ -76,12 +79,23 @@
         <div id="favorites-list" class="favorites-list" aria-live="polite"></div>
       </div>
     </section>
-    <footer><span id="source"></span><span>Forecast data is cached locally for 10 minutes.</span></footer>
+    <section id="sources-view" class="view-panel sources-panel" hidden>
+      <div class="sources-card">
+        <div id="source-config-alert" class="source-config-alert" role="alert" hidden>No forecast source data was available — please check your sources configuration.</div>
+        <h2>Weather sources</h2>
+        <p class="sources-intro">Enable the providers you trust and arrange them in priority order. The first enabled source is primary; later enabled sources are tried as fallbacks. Keys are stored only in this running local server and are never sent to the browser.</p>
+        <div id="source-list" class="source-list"></div>
+      </div>
+    </section>
+    <footer>
+      <span id="source"></span>
+      <span>Forecast data is cached locally for 10 minutes.</span>
+    </footer>
   </main>
   <script src="/icons.js"></script>
   <script src="/solar.js"></script>
   <script src="/tooltips.js?v=20261118-calendar-axis1"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
-  <script src="/app.js?v=20261122-fill-runs2"></script>
+  <script src="/app.js?v=20261201-sources-layout2"></script>
 </body>
 </html>

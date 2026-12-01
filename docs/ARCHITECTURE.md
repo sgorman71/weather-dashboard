@@ -19,10 +19,10 @@ Browser
 `app.py` contains:
 
 - Location resolution through Open-Meteo geocoding, including numeric ID lookup.
-- Forecast retrieval with daily weather, precipitation, sunrise/sunset, moonrise/moonset, moon phase, and hourly chart fields.
+- Forecast retrieval with daily weather, precipitation, sunrise/sunset, moonrise/moonset, moon phase, and hourly chart fields. The Sources tab configures enabled providers and order; the first enabled source is primary and later enabled sources are normalized fallbacks. Open-Meteo, WeatherAPI.com, NOAA/NWS, and Pirate Weather are supported. If all enabled providers fail, the last successful forecast remains available and is marked stale.
 - Marine retrieval with one previous context day plus ten forecast days. The previous day lets the client identify the first displayed day’s local tide extrema.
 - Ten-minute in-memory caches for forecast and marine responses.
-- No-cache response headers for static assets and API responses.
+- No-cache response headers for static assets and API responses. Provider keys are supplied to the container at runtime through Compose or entered in the local Sources tab; keys are never sent to the browser or committed to the repository.
 
 An Open-Meteo marine response may contain `null` values for inland locations. The front end preserves those as missing values; it never converts them to zero. The Tide height chart is rendered only when enough real samples exist.
 
@@ -31,6 +31,8 @@ An Open-Meteo marine response may contain `null` values for inland locations. Th
 - `static/index.html` defines the page shell, tabs, forecast/chart containers, and Radar controls.
 - `static/app.js` loads data, renders forecast cards, builds charts, handles location search, refresh scheduling, moon cards, radar map state, and radar playback.
 - Favorites are stored in browser `localStorage` under `weather-favorites`; the current-location star and Favorites tab use the same numeric location IDs and coordinate fallback as the URL/location state. Selecting a favorite writes it to the current-location store, updates the URL, reloads forecast data, and returns to Forecast. Deletion only removes the saved entry and does not change the displayed location.
+- Source settings are exposed through `GET`/`POST /api/sources` and are persisted in `/data/source-settings.json` on the named Docker data volume. The Sources tab renders each provider’s enabled state, key requirement, test result, and priority controls without exposing key values. Environment variables seed the settings on first start; a saved local setting takes precedence afterward.
+- The Sources tab uses segmented provider cards with order controls, enabled checkboxes, masked key placeholders, per-provider Save/Test actions, and responsive layout rules. A source change marks the forecast dirty; returning to Forecast reloads the provider data and regenerates all charts. If the first load fails with no cache, the client opens Sources and shows a configuration warning.
 - `static/icons.js` contains the weather icon rendering.
 - `static/solar.js` computes chart day/night bands.
 - `static/tooltips.js` owns synchronized chart hover, crosshairs, tooltip formatting, and collision avoidance.

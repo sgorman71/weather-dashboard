@@ -2,11 +2,11 @@
 
 A private, containerized weather dashboard for a selected location. It presents a Weather Underground-inspired 10-day forecast using public Open-Meteo data, with synchronized interactive charts, moon information, modeled tides where available, and a RainViewer radar view.
 
-The project is intentionally local and personal-use oriented. It does not use Weather Underground premium data or API keys.
+The project is intentionally local and personal-use oriented. Open-Meteo is the primary forecast source by default; WeatherAPI.com, NOAA/NWS, and Pirate Weather can be enabled and reordered in the Sources tab. The first enabled provider is primary and later enabled providers are fallbacks.
 
 ## Screenshots
 
-These examples use San Francisco, California (`?id=5391959`) and show the responsive dashboard at a wide desktop viewport. The screenshots reflect the current Forecast, Radar, and Favorites tabs, including the page-matched dark panels and current chart presentation.
+These examples use San Francisco, California (`?id=5391959`) and show the responsive dashboard at a wide desktop viewport. The screenshots reflect the current Forecast, Radar, Favorites, and Sources tabs, including the page-matched dark panels and current chart presentation.
 
 ### Forecast overview
 
@@ -32,6 +32,12 @@ The Radar tab provides recent RainViewer frames, playback controls, speed select
 
 The Favorites tab lists saved locations in full-width rows, with location selection and red Delete controls.
 
+### Sources
+
+![Sources configuration panel](docs/images/sources-tab.png)
+
+The Sources tab enables or disables providers, changes primary/fallback order, accepts provider keys without displaying their values, tests each API, and saves the configuration for reuse after container restarts.
+
 ## Features
 
 - 10-day forecast cards with WU-style weather icons, temperatures, conditions, precipitation, sunrise, and sunset.
@@ -41,7 +47,8 @@ The Favorites tab lists saved locations in full-width rows, with location select
 - Day/night shading aligned across the forecast and chart areas.
 - Moon phase cards with dates, phase icons, moonrise, and moonset.
 - Tide chart and tide events only when the marine response contains usable data; inland locations hide the tide chart. Tide height is shown as a blue line without area fill.
-- Forecast, Radar, and Favorites tabs with an interactive radar map and local location management.
+- Forecast, Radar, Favorites, and Sources tabs with an interactive radar map, local location management, and configurable forecast providers.
+- Sources configuration with provider enablement, priority ordering, API-key entry and masking, official key links, per-provider testing, and Save controls.
 - Radar playback with Play/Pause, 0.5×/1×/2×/4× speed, timeline scrubbing, and smooth frame crossfades.
 - URL-persistent locations using Open-Meteo/GeoNames-style numeric IDs, for example `/?id=4947597`.
 - Favorite locations stored locally in the browser, with a grey/gold star toggle beside the current location and a selectable/deletable Favorites tab.
@@ -63,7 +70,7 @@ Stop the service with:
 docker compose down
 ```
 
-The default location is Plymouth Municipal Airport, configured in `docker-compose.yml`.
+The default location is Plymouth Municipal Airport, configured in `docker-compose.yml`. Source settings are stored in the named `weather-dashboard-data` Docker volume; normal container rebuilds and restarts preserve them. Do not use `docker compose down -v` unless you intend to delete the saved source settings and keys.
 
 ## Choose a location
 
@@ -81,7 +88,7 @@ Click the star beside the current location name to add or remove that location f
 
 ## Data sources
 
-- Forecast and astronomy: [Open-Meteo Weather Forecast API](https://open-meteo.com/en/docs).
+- Forecast and astronomy: configurable Open-Meteo, WeatherAPI.com, NOAA/NWS, and Pirate Weather providers. The Sources tab controls enablement, API keys, and priority order; the first enabled source is primary and the rest are fallbacks.
 - Modeled marine sea level/tides: [Open-Meteo Marine Weather API](https://open-meteo.com/en/docs/marine-weather-api). Values are approximate and not for navigation.
 - Radar frames: [RainViewer Weather Maps API](https://www.rainviewer.com/api/weather-maps-api.html). The free public API is used for personal use and is attributed in the UI.
 - Base map: OpenStreetMap tiles with visible attribution.
@@ -89,7 +96,7 @@ Click the star beside the current location name to add or remove that location f
 
 ## Configuration
 
-Edit the environment values in `docker-compose.yml` to change the startup default:
+Edit the environment values in `docker-compose.yml` to change the startup default. Put the optional WeatherAPI key in the ignored root `.env` file; do not commit it:
 
 | Variable | Purpose |
 | --- | --- |
@@ -97,8 +104,12 @@ Edit the environment values in `docker-compose.yml` to change the startup defaul
 | `WEATHER_LON` | Default longitude |
 | `WEATHER_NAME` | Default display name |
 | `WEATHER_TZ` | IANA timezone, such as `America/New_York` |
+| `WEATHERAPI_KEY` | Optional server-side WeatherAPI.com fallback key |
+| `PIRATEWEATHER_KEY` | Optional server-side Pirate Weather key |
 
-The dashboard does not require an API key. Forecast and marine responses are cached server-side for ten minutes; browser assets and API responses are served with no-cache headers so local UI changes appear after refresh.
+Forecast and marine responses are cached server-side for ten minutes; browser assets and API responses are served with no-cache headers so local UI changes appear after refresh. Source settings changed in the Sources tab are persisted in the local Docker data volume and are not written to the repository. API keys are stored only in that local volume, are never returned to the browser, and can be initially seeded through environment variables. If every enabled source fails, the last successful cached forecast is served with a stale-data notice. WeatherAPI.com is requested for ten days, subject to the account plan’s limit, while NOAA/NWS provides up to seven days in the United States.
+
+If the initial forecast request cannot obtain data from any enabled provider and no stale cache exists, the app opens the Sources tab and displays a configuration warning above the provider list. Returning to Forecast after changing source settings triggers a full forecast and chart rebuild.
 
 ## Development checks
 
