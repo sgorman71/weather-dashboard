@@ -35,7 +35,7 @@ The service is configured with `restart: unless-stopped`.
 9. Check a location with small precipitation values and confirm adjacent Y-axis labels remain distinct (for example, `0.00`, `0.03`, `0.06`, `0.09`, `0.12`).
 10. Check larger precipitation and wind ranges, positive/negative tide values, and temperatures spanning 32°F; verify the scale, units, freezing line, and tooltip positions remain correct.
 11. Hover precipitation totals and confirm inch values retain two decimals, including `0.00 in` and `0.10 in`.
-12. Hover each graph and confirm the solid medium-grey 2px pointer line tracks the cursor, remains above the plotted data, and passes behind the tooltip badges. If the tooltip appears without a line, force-refresh after rebuilding because the chart JavaScript is served as a static asset.
+12. Hover each graph and confirm the solid medium-grey 2px pointer line tracks the cursor, remains above the plotted data, and passes behind the tooltip badges. If the tooltip appears without a line, rebuild and hard-reload the page because the chart JavaScript is served as a static asset.
 13. Confirm the precipitation charts use smooth monotone curves without overshoot, while their tooltips still report the sampled hourly values.
 14. Confirm the tide chart, when present, is a blue line without shaded area fill.
 15. Click the star beside a location name and confirm it turns gold, appears in Favorites, and remains after refresh. Select a favorite to change location and confirm the URL changes to its numeric ID; use Delete to remove it without changing the current forecast.
@@ -46,9 +46,9 @@ The service is configured with `restart: unless-stopped`.
 20. Confirm the Cloud Cover area fill rises from the 0% baseline to the gray line and never forms a diagonal bridge across missing samples.
 21. Open Sources and confirm the provider cards remain horizontally aligned when the browser is resized; order controls, provider details, key fields, and Save/Test buttons should remain separated.
 22. Verify configured keys appear only as masked dots, unconfigured required keys say `No key configured`, and no API key value is returned in the page or API response.
-23. Change a source order, enabled state, or key, save it, return to Forecast, and confirm the forecast cards and all charts regenerate.
+23. Change a source order, enabled state, or key, save it, return to Forecast, and confirm the forecast cards and all charts regenerate. Confirm that unsaved source edits do not alter the active provider configuration or trigger a provider request.
 24. Restart or rebuild the container and confirm the Sources configuration remains present. If no enabled provider can return data on an initial load, confirm the app opens Sources with the source-configuration warning.
-25. Click Forecast after visiting each other tab and confirm the cards and every chart redraw; confirm Refresh now immediately requests fresh provider data even when a recent forecast is cached; confirm the selected automatic interval forces a provider request; and confirm returning focus within ten minutes does not reset the page-age timer.
+25. Click Forecast after visiting each other tab and confirm the cards and every chart redraw without a provider request when the cached forecast is within the selected interval. Confirm Refresh now follows the same policy, while a missing forecast, saved source change, or forecast older than the selected interval requests data. Confirm the scheduled interval uses that same age check and focus changes only redraw the UI.
 
 ## Common problems
 

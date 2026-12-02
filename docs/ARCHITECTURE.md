@@ -2,7 +2,7 @@
 
 ## Runtime
 
-The application is a single Python standard-library HTTP server inside a Python 3.12 slim container. `app.py` serves the static front end and exposes small JSON endpoints. There is no database, build system, frontend framework, or API-key store.
+The application is a single Python standard-library HTTP server inside a Python 3.12 slim container. `app.py` serves the static front end and exposes small JSON endpoints. There is no database, build system, or frontend framework; provider settings and keys are stored as JSON on the local Docker data volume.
 
 ```text
 Browser
@@ -10,7 +10,8 @@ Browser
   ├─ GET /api/geocode?q=...
   ├─ GET /api/forecast?lat=...&lon=...&tz=...&name=...
   ├─ GET /api/marine?lat=...&lon=...&tz=...
-  ├─ Open-Meteo forecast/marine requests from app.py
+  ├─ Configured forecast-provider requests from app.py
+  ├─ Open-Meteo marine requests from app.py
   └─ RainViewer JSON + radar tiles and Leaflet/OpenStreetMap assets in browser
 ```
 
@@ -22,7 +23,7 @@ Browser
 - Forecast retrieval with daily weather, precipitation, sunrise/sunset, moonrise/moonset, moon phase, and hourly chart fields. The Sources tab configures enabled providers and order; the first enabled source is primary and later enabled sources are normalized fallbacks. Open-Meteo, WeatherAPI.com, NOAA/NWS, and Pirate Weather are supported. If all enabled providers fail, the last successful forecast remains available and is marked stale.
 - Marine retrieval with one previous context day plus ten forecast days. The previous day lets the client identify the first displayed day’s local tide extrema.
 - Ten-minute in-memory caches for forecast and marine responses.
-- No-cache response headers for static assets and API responses. Provider keys are supplied to the container at runtime through Compose or entered in the local Sources tab; keys are never sent to the browser or committed to the repository. The forecast endpoint accepts an internal `force=1` query flag used by manual and scheduled refreshes to bypass the ten-minute forecast cache. Visibility refreshes use the same forced path only after the displayed forecast is at least ten minutes old, so normal focus changes do not reset the page-render timer.
+- No-cache response headers for static assets and API responses. Provider keys are supplied to the container at runtime through Compose or entered in the local Sources tab; keys are never sent to the browser or committed to the repository. The forecast endpoint retains an internal `force=1` query flag for diagnostics, but the front end does not use it for normal refreshes. Client forecast requests occur only when the selected location has no current forecast, saved source settings changed, or the forecast age meets the selected Refresh interval. Focus, tab changes, and presentation redraws never force provider data.
 
 An Open-Meteo marine response may contain `null` values for inland locations. The front end preserves those as missing values; it never converts them to zero. The Tide height chart is rendered only when enough real samples exist.
 
@@ -34,7 +35,7 @@ An Open-Meteo marine response may contain `null` values for inland locations. Th
 - The header keeps separate client timestamps for the provider forecast (`fetched_at`) and the last completed page render. A one-second client clock recalculates both ages while the page is open, showing seconds for recent data and minutes plus seconds thereafter; exact timestamps are exposed through the indicators’ titles.
 - Favorites are stored in browser `localStorage` under `weather-favorites`; the current-location star and Favorites tab use the same numeric location IDs and coordinate fallback as the URL/location state. Selecting a favorite writes it to the current-location store, updates the URL, reloads forecast data, and returns to Forecast. Deletion only removes the saved entry and does not change the displayed location.
 - Source settings are exposed through `GET`/`POST /api/sources` and are persisted in `/data/source-settings.json` on the named Docker data volume. The Sources tab renders each provider’s enabled state, key requirement, test result, and priority controls without exposing key values. Environment variables seed the settings on first start; a saved local setting takes precedence afterward.
-- The Sources tab uses segmented provider cards with order controls, enabled checkboxes, masked key placeholders, per-provider Save/Test actions, and responsive layout rules. A source change marks the forecast dirty; returning to Forecast forces a provider reload and regenerates all charts. Every click on Forecast also reloads the cached presentation so canvases are measured and redrawn after the panel becomes visible. If the first load fails with no cache, the client opens Sources and shows a configuration warning.
+- The Sources tab uses segmented provider cards with order controls, enabled checkboxes, masked key placeholders, per-provider Save/Test actions, and responsive layout rules. A saved source change marks the forecast dirty; returning to Forecast requests the updated provider order/settings and regenerates all charts. Every click on Forecast also redraws the cached presentation so canvases are measured and redrawn after the panel becomes visible, without requesting providers unless one of the data-refresh conditions is met. If the first load fails with no cache, the client opens Sources and shows a configuration warning.
 - `static/icons.js` contains the weather icon rendering.
 - `static/solar.js` computes chart day/night bands.
 - `static/tooltips.js` owns synchronized chart hover, crosshairs, tooltip formatting, and collision avoidance.

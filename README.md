@@ -1,6 +1,6 @@
 # Local Weather Dashboard
 
-A private, containerized weather dashboard for a selected location. It presents a Weather Underground-inspired 10-day forecast using public Open-Meteo data, with synchronized interactive charts, moon information, modeled tides where available, and a RainViewer radar view.
+A private, containerized weather dashboard for a selected location. It presents a Weather Underground-inspired 10-day forecast using configurable public weather providers, with synchronized interactive charts, moon information, modeled tides where available, and a RainViewer radar view.
 
 The project is intentionally local and personal-use oriented. Open-Meteo is the primary forecast source by default; WeatherAPI.com, NOAA/NWS, and Pirate Weather can be enabled and reordered in the Sources tab. The first enabled provider is primary and later enabled providers are fallbacks.
 
@@ -54,7 +54,7 @@ The Sources tab enables or disables providers, changes primary/fallback order, a
 - Radar playback with Play/Pause, 0.5×/1×/2×/4× speed, timeline scrubbing, and smooth frame crossfades.
 - URL-persistent locations using Open-Meteo/GeoNames-style numeric IDs, for example `/?id=4947597`.
 - Favorite locations stored locally in the browser, with a grey/gold star toggle beside the current location and a selectable/deletable Favorites tab.
-- Automatic refresh choices: 30 minutes, 1 hour, 2 hours, 4 hours, 6 hours, or 12 hours.
+- Automatic refresh choices: 30 minutes, 1 hour, 2 hours, 4 hours, 6 hours, or 12 hours. The selected interval is an age threshold for forecast data, not a timer that blindly contacts a provider.
 
 ## Quick start
 
@@ -109,9 +109,9 @@ Edit the environment values in `docker-compose.yml` to change the startup defaul
 | `WEATHERAPI_KEY` | Optional server-side WeatherAPI.com fallback key |
 | `PIRATEWEATHER_KEY` | Optional server-side Pirate Weather key |
 
-Forecast and marine responses are cached server-side for ten minutes; browser assets and API responses are served with no-cache headers so local UI changes appear after refresh. The header shows the age of the provider forecast separately from the age of the current page presentation, updating those seconds/minutes values every second while the page remains open. Clicking Forecast always rebuilds the cards and charts after the panel becomes visible; the Refresh now button and scheduled refreshes bypass the forecast cache and query the configured providers again. Returning focus to the browser does not reset the page timer while the displayed forecast is still within the ten-minute freshness window; after that window, focus can trigger a fresh provider request. Source settings changed in the Sources tab are persisted in the local Docker data volume and are not written to the repository. API keys are stored only in that local volume, are never returned to the browser, and can be initially seeded through environment variables. If every enabled source fails, the last successful cached forecast is served with a stale-data notice. WeatherAPI.com is requested for ten days, subject to the account plan’s limit, while NOAA/NWS provides up to seven days in the United States.
+Forecast and marine responses are cached server-side for ten minutes; browser assets and API responses are served with no-cache headers so local UI changes appear after refresh. The header shows the age of the provider forecast separately from the age of the current page presentation, updating those seconds/minutes values every second while the page remains open. A provider forecast request is made only when the selected location has no cached forecast, source settings have been saved since the last forecast request, or the forecast is older than the selected Refresh interval. Clicking Forecast, returning focus, changing tabs, and Refresh now redraw the current presentation; those UI actions do not bypass the selected data-refresh policy. Scheduled refreshes use the same age check. Source settings changed in the Sources tab are persisted in the local Docker data volume and are not written to the repository. API keys are stored only in that local volume, are never returned to the browser, and can be initially seeded through environment variables. If every enabled source fails, the last successful cached forecast is served with a stale-data notice. WeatherAPI.com is requested for ten days, subject to the account plan’s limit, while NOAA/NWS provides up to seven days in the United States.
 
-If the initial forecast request cannot obtain data from any enabled provider and no stale cache exists, the app opens the Sources tab and displays a configuration warning above the provider list. Returning to Forecast after changing source settings triggers a full forecast and chart rebuild.
+If the initial forecast request cannot obtain data from any enabled provider and no stale cache exists, the app opens the Sources tab and displays a configuration warning above the provider list. Returning to Forecast after saving source settings triggers a provider request and full forecast/chart rebuild; unsaved edits do not change the active provider configuration.
 
 ## Development checks
 

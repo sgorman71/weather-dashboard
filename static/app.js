@@ -23,6 +23,9 @@ let tooltipGroup;
 let activeLocation = null;
 let loadedLocation = null;
 let sourceSettingsDirty = false;
+let forecastDataCache = null;
+let forecastDataLocationKey = null;
+let marineDataCache = null;
 let forecastFetchedAt = null;
 let pageRenderedAt = null;
 let freshnessTimer;
@@ -54,9 +57,6 @@ const refreshOptions = [
   { value: '12hr', label: '12 hours', ms: 12 * 60 * 60 * 1000 }
 ];
 let refreshTimer;
-let lastVisibilityRefreshAt = 0;
-const visibilityRefreshDebounceMs = 60 * 1000;
-const visibilityRefreshMinDataAgeMs = 10 * 60 * 1000;
 function formatAge(timestamp, now = Date.now()) {
   if (!Number.isFinite(timestamp)) return 'unknown';
   const seconds = Math.max(0, Math.floor((now - timestamp) / 1000));
@@ -201,19 +201,19 @@ function setDocumentTitle(locationName) {
 function scheduleRefresh(value = '1hr') {
   const option = refreshOptions.find(item => item.value === value) || refreshOptions[1];
   clearTimeout(refreshTimer);
-  refreshTimer = setTimeout(() => load(activeLocation, {force: true}).catch(error => {
+  refreshTimer = setTimeout(() => load(activeLocation).catch(error => {
     setRefreshStatus(error.message);
     scheduleRefresh(option.value);
   }), option.ms);
 }
 
+function redrawForecast() {
+  return load(activeLocation, {uiOnly: true});
+}
+
 function refreshWhenVisible() {
   if (document.visibilityState !== 'visible' || !activeLocation) return;
-  const now = Date.now();
-  if (Number.isFinite(forecastFetchedAt) && now - forecastFetchedAt < visibilityRefreshMinDataAgeMs) return;
-  if (now - lastVisibilityRefreshAt < visibilityRefreshDebounceMs) return;
-  lastVisibilityRefreshAt = now;
-  load(activeLocation, {force: true}).catch(error => {
+  redrawForecast().catch(error => {
     setRefreshStatus(error.message);
   });
 }
@@ -244,10 +244,8 @@ function initViewTabs() {
     document.querySelectorAll('.view-panel').forEach(panel => { panel.hidden = panel.id !== button.dataset.view; panel.classList.toggle('active', panel.id === button.dataset.view); });
     if (button.dataset.view === 'radar-view') setTimeout(() => updateRadar(activeLocation || loadedLocation), 0);
     if (button.dataset.view === 'forecast-view' && activeLocation) {
-      const updatedLocation = activeLocation;
-      const forceProviderRefresh = sourceSettingsDirty;
-      setRefreshStatus(forceProviderRefresh ? 'Reloading forecast…' : 'Redrawing forecast…');
-      load(updatedLocation, {force: forceProviderRefresh}).then(() => { sourceSettingsDirty = false; }).catch(error => { setRefreshStatus(error.message); });
+      setRefreshStatus(sourceSettingsDirty ? 'Reloading forecast…' : 'Redrawing forecast…');
+      redrawForecast().then(() => { sourceSettingsDirty = false; }).catch(error => { setRefreshStatus(error.message); });
     }
   }));
 }
@@ -289,12 +287,10 @@ async function installSourceTests() {
       const target = button.dataset.direction === 'up' ? index - 1 : index + 1;
       if (index < 0 || target < 0 || target >= config.sources.length) return;
       [config.sources[index], config.sources[target]] = [config.sources[target], config.sources[index]];
-      sourceSettingsDirty = true;
       render();
     }));
     list.querySelectorAll('[data-enabled]').forEach(input => input.addEventListener('change', () => {
       const source = config.sources.find(item => item.id === input.dataset.enabled); if (source) source.enabled = input.checked;
-      sourceSettingsDirty = true;
     }));
     list.querySelectorAll('.source-save').forEach(button => button.addEventListener('click', async () => {
       const status = document.querySelector('#source-save-status');
@@ -726,15 +722,27 @@ function bindChartHover(wrap, canvas, hourly, bounds) {
 function addChart(title, series, hourly, daily) { const card=document.createElement('section');card.className='chart-card';card.innerHTML=`<div class="chart-wrap"><canvas></canvas><div class="tip"></div></div><div class="legend">${series.map(s=>`<span><i style="background:${s.color}"></i>${s.legend || s.name}</span>`).join('')}</div>`;document.querySelector('#charts').append(card);drawChart(card.querySelector('canvas'),title,series,hourly,daily); }
 
 async function load(location=activeLocation, options={}) {
-  const query = location ? new URLSearchParams({lat: location.latitude, lon: location.longitude, tz: location.timezone, name: location.displayName || location.name || 'Selected location'}) : new URLSearchParams();
-  if (options.force) query.set('force', '1');
-  const params = query.toString() ? `?${query.toString()}` : '';
-  const response=await fetch(`/api/forecast${params}`); const data=await response.json(); if(data.error) throw Error(data.error);
-  let marine=null;
-  try {
-    const marineResponse=await fetch(`/api/marine?lat=${encodeURIComponent(location?.latitude ?? data.latitude)}&lon=${encodeURIComponent(location?.longitude ?? data.longitude)}&tz=${encodeURIComponent(data.timezone)}`, {cache:'no-store'});
-    marine=await marineResponse.json();
-  } catch (_) { marine=null; }
+  const requestedLocationKey = location ? locationKey(location) : forecastDataLocationKey;
+  const refreshMs = refreshOptions.find(option => option.value === (document.querySelector('#refresh-interval')?.value || '1hr'))?.ms || refreshOptions[1].ms;
+  const hasCurrentForecast = Boolean(forecastDataCache && forecastDataLocationKey === requestedLocationKey);
+  const forecastAge = hasCurrentForecast && Number.isFinite(Number(forecastDataCache.fetched_at)) ? Date.now() - Number(forecastDataCache.fetched_at) * 1000 : Infinity;
+  const shouldFetch = !hasCurrentForecast || sourceSettingsDirty || (!options.uiOnly && forecastAge >= refreshMs);
+  let data = forecastDataCache;
+  let marine = marineDataCache;
+  if (shouldFetch) {
+    const query = location ? new URLSearchParams({lat: location.latitude, lon: location.longitude, tz: location.timezone, name: location.displayName || location.name || 'Selected location'}) : new URLSearchParams();
+    const params = query.toString() ? `?${query.toString()}` : '';
+    const response=await fetch(`/api/forecast${params}`); data=await response.json(); if(data.error) throw Error(data.error);
+    try {
+      const marineResponse=await fetch(`/api/marine?lat=${encodeURIComponent(location?.latitude ?? data.latitude)}&lon=${encodeURIComponent(location?.longitude ?? data.longitude)}&tz=${encodeURIComponent(data.timezone)}`, {cache:'no-store'});
+      marine=await marineResponse.json();
+    } catch (_) { marine=null; }
+    forecastDataCache = data;
+    forecastDataLocationKey = location ? locationKey(location) : `coord:${data.latitude},${data.longitude}`;
+    marineDataCache = marine;
+    sourceSettingsDirty = false;
+  }
+  if (!data) throw Error('No forecast data is available for this location.');
   const d=data.daily,h=data.hourly; d.timezone=data.timezone; h.timezone=data.timezone;
   const locationName = data.location_name || location?.displayName || 'Local';
   document.querySelector('#location').textContent=locationName;
@@ -787,7 +795,7 @@ async function load(location=activeLocation, options={}) {
   pageRenderedAt = Date.now();
   setRefreshStatus('');
   renderFreshness();
-  scheduleRefresh(document.querySelector('#refresh-interval')?.value || '1hr');
+  if (!options.uiOnly) scheduleRefresh(document.querySelector('#refresh-interval')?.value || '1hr');
 }
 function resultLabel(result) { return [result.name, result.admin1, result.country].filter(Boolean).join(', '); }
 function showLocationResults(results) {
@@ -851,7 +859,7 @@ async function start() {
   if (!activeLocation) {
     try { activeLocation=JSON.parse(localStorage.getItem('weather-location')||'null'); } catch (_) { activeLocation=null; }
   }
-  document.querySelector('#refresh').onclick=()=>load(activeLocation, {force: true}).catch(e=>alert(e.message));
+  document.querySelector('#refresh').onclick=()=>load(activeLocation).catch(e=>alert(e.message));
   load().catch(e=>{document.querySelector('#location').textContent='Forecast unavailable';setRefreshStatus(e.message);showSourceConfigAlert();});
 }
 
