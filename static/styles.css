@@ -17,6 +17,8 @@ h1 { margin:5px 0 0; font-size:27px; }
 .location-result { width:100%; text-align:left; border:1px solid #4e5960; background:#2d3337; padding:7px 9px; }
 .location-empty { padding:7px 9px; color:var(--muted); background:#202326; border:1px solid #4e5960; }
 .meta { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:10px 14px; color:var(--muted); }
+.freshness { display:flex; flex-wrap:wrap; gap:4px 12px; font:inherit; font-size:12px; }
+.refresh-status { min-height:1.2em; color:var(--muted); }
 .view-tabs { display:flex; gap:4px; margin:0 0 14px 38px; border-bottom:1px solid #303438; }
 .view-tab { border:0; border-radius:5px 5px 0 0; padding:7px 16px; color:var(--muted); background:transparent; font-weight:700; }
 .view-tab.active { color:#fff; background:#2d3337; box-shadow:inset 0 -2px var(--accent); }

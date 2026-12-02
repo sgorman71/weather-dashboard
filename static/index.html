@@ -13,7 +13,11 @@
     <header class="topbar">
       <div><div class="eyebrow">LOCAL FORECAST</div><div class="location-heading"><button id="favorite-toggle" class="favorite-toggle" type="button" aria-label="Add current location to favorites" title="Add to favorites">☆</button><h1 id="location">Loading…</h1></div><form id="location-form" class="location-form"><input id="location-search" type="search" placeholder="Change location" autocomplete="off"><button type="submit">Search</button><div id="location-results" class="location-results"></div></form></div>
       <div class="meta">
-        <span id="updated">Fetching forecast</span>
+        <div class="freshness" aria-live="polite">
+          <span id="forecast-freshness">Forecast data: fetching</span>
+          <span id="page-freshness">Page: waiting</span>
+        </div>
+        <span id="refresh-status" class="refresh-status" aria-live="polite"></span>
         <label class="refresh-interval" for="refresh-interval">
           <span>Refresh</span>
           <select id="refresh-interval" name="refresh-interval" aria-label="Refresh interval">
@@ -96,6 +100,6 @@
   <script src="/solar.js"></script>
   <script src="/tooltips.js?v=20261118-calendar-axis1"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
-  <script src="/app.js?v=20261201-refresh-sources"></script>
+  <script src="/app.js?v=20261202-freshness4"></script>
 </body>
 </html>

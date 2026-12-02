@@ -23,6 +23,9 @@ let tooltipGroup;
 let activeLocation = null;
 let loadedLocation = null;
 let sourceSettingsDirty = false;
+let forecastFetchedAt = null;
+let pageRenderedAt = null;
+let freshnessTimer;
 const FAVORITES_KEY = 'weather-favorites';
 let radarMap;
 let radarLayer;
@@ -53,6 +56,37 @@ const refreshOptions = [
 let refreshTimer;
 let lastVisibilityRefreshAt = 0;
 const visibilityRefreshDebounceMs = 60 * 1000;
+const visibilityRefreshMinDataAgeMs = 10 * 60 * 1000;
+function formatAge(timestamp, now = Date.now()) {
+  if (!Number.isFinite(timestamp)) return 'unknown';
+  const seconds = Math.max(0, Math.floor((now - timestamp) / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+  return remainder ? `${minutes}m ${remainder}s` : `${minutes}m`;
+}
+function renderFreshness() {
+  const now = Date.now();
+  const forecast = document.querySelector('#forecast-freshness');
+  const page = document.querySelector('#page-freshness');
+  if (forecast) {
+    forecast.textContent = `Forecast data: ${formatAge(forecastFetchedAt, now)} old`;
+    forecast.title = Number.isFinite(forecastFetchedAt) ? `Provider data: ${new Date(forecastFetchedAt).toLocaleString()}` : 'Provider data timestamp unavailable';
+  }
+  if (page) {
+    page.textContent = `Page: ${formatAge(pageRenderedAt, now)} old`;
+    page.title = Number.isFinite(pageRenderedAt) ? `Page rendered: ${new Date(pageRenderedAt).toLocaleString()}` : 'Page render timestamp unavailable';
+  }
+}
+function setRefreshStatus(message = '') {
+  const status = document.querySelector('#refresh-status');
+  if (status) status.textContent = message;
+}
+function installFreshnessClock() {
+  clearInterval(freshnessTimer);
+  renderFreshness();
+  freshnessTimer = setInterval(renderFreshness, 1000);
+}
 const windDirection = degrees => { if (!Number.isFinite(Number(degrees))) return ''; const dirs=['N','NNE','NE','ENE','E','ESE','SE','S','SSW','SW','WSW','W','WNW','NW','NNW']; return dirs[Math.round(Number(degrees)/22.5)%16]; };
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
 const locationKey = location => location?.id ? `id:${location.id}` : `coord:${location?.latitude},${location?.longitude}`;
@@ -82,7 +116,7 @@ function renderFavorites() {
     activeLocation = selected;
     localStorage.setItem('weather-location', JSON.stringify(activeLocation));
     setLocationUrl(activeLocation);
-    load().catch(error => { document.querySelector('#updated').textContent = error.message; });
+    load().catch(error => { setRefreshStatus(error.message); });
     document.querySelector('[data-view="forecast-view"]')?.click();
   }));
   list.querySelectorAll('[data-remove-favorite-index]').forEach(button => button.addEventListener('click', () => {
@@ -168,7 +202,7 @@ function scheduleRefresh(value = '1hr') {
   const option = refreshOptions.find(item => item.value === value) || refreshOptions[1];
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(() => load(activeLocation, {force: true}).catch(error => {
-    document.querySelector('#updated').textContent = error.message;
+    setRefreshStatus(error.message);
     scheduleRefresh(option.value);
   }), option.ms);
 }
@@ -176,10 +210,11 @@ function scheduleRefresh(value = '1hr') {
 function refreshWhenVisible() {
   if (document.visibilityState !== 'visible' || !activeLocation) return;
   const now = Date.now();
+  if (Number.isFinite(forecastFetchedAt) && now - forecastFetchedAt < visibilityRefreshMinDataAgeMs) return;
   if (now - lastVisibilityRefreshAt < visibilityRefreshDebounceMs) return;
   lastVisibilityRefreshAt = now;
   load(activeLocation, {force: true}).catch(error => {
-    document.querySelector('#updated').textContent = error.message;
+    setRefreshStatus(error.message);
   });
 }
 
@@ -211,8 +246,8 @@ function initViewTabs() {
     if (button.dataset.view === 'forecast-view' && activeLocation) {
       const updatedLocation = activeLocation;
       const forceProviderRefresh = sourceSettingsDirty;
-      document.querySelector('#updated').textContent = forceProviderRefresh ? 'Reloading forecast…' : 'Redrawing forecast…';
-      load(updatedLocation, {force: forceProviderRefresh}).then(() => { sourceSettingsDirty = false; }).catch(error => { document.querySelector('#updated').textContent = error.message; });
+      setRefreshStatus(forceProviderRefresh ? 'Reloading forecast…' : 'Redrawing forecast…');
+      load(updatedLocation, {force: forceProviderRefresh}).then(() => { sourceSettingsDirty = false; }).catch(error => { setRefreshStatus(error.message); });
     }
   }));
 }
@@ -725,7 +760,7 @@ async function load(location=activeLocation, options={}) {
     const url = urls[provider];
     attribution.innerHTML = url ? `Weather data by <a href="${url}" target="_blank" rel="noreferrer">${escapeHtml(provider)}</a>${isFallback ? ' (fallback)' : ''}.` : `Weather data by ${escapeHtml(provider)}${isFallback ? ' (fallback)' : ''}.`;
   }
-  document.querySelector('#updated').textContent=`Updated ${new Date(data.fetched_at*1000).toLocaleTimeString()}`;
+  forecastFetchedAt = Number(data.fetched_at) * 1000;
   const availableDays = d.time || [];
   const dayCards = availableDays.map((day,i)=>`<article class="day"><div class="date">${fmtDay(day)}</div><div class="temps"><span class="high">${Math.round(d.temperature_2m_max[i])}°</span><span class="divider">|</span><span class="low">${Math.round(d.temperature_2m_min[i])}°</span></div><div class="condition-icon">${weatherIconSvg(d.weather_code[i],true)}</div><div class="condition">${weatherText(d.weather_code[i])}</div><div class="precip"><img class="wu-small-icon" src="https://www.wunderground.com/wu-static/images/icons/rain-drop.0adb3d09.svg" alt="Precipitation"> ${d.precipitation_sum[i].toFixed(2)} in</div><div class="sun"><span><img class="wu-small-icon" src="https://www.wunderground.com/wu-static/images/icons/sunrise.315587f4.svg" alt="Sunrise"> ${fmtTime(d.sunrise[i])}</span><span><img class="wu-small-icon" src="https://www.wunderground.com/wu-static/images/icons/sunset.48c510d4.svg" alt="Sunset"> ${fmtTime(d.sunset[i])}</span></div></article>`);
   if (availableDays.length && availableDays.length < forecastDisplayDays) {
@@ -749,6 +784,9 @@ async function load(location=activeLocation, options={}) {
   const tideValues = h.time.map(time => marineByEpoch.get(new Date(time).getTime()));
   const usableTideSamples = marineHeights.filter(value => value != null && Number.isFinite(Number(value))).length;
   if (usableTideSamples >= 6 && tideValues.some(value => Number.isFinite(value))) addChart('Tide height', [{name:'Tide',legend:'Tide Height (ft)',color:'#3d78d4',unit:' ft',decimals:2,values:tideValues.map(value => Number.isFinite(value) ? value * 3.28084 : NaN)}],h,d);
+  pageRenderedAt = Date.now();
+  setRefreshStatus('');
+  renderFreshness();
   scheduleRefresh(document.querySelector('#refresh-interval')?.value || '1hr');
 }
 function resultLabel(result) { return [result.name, result.admin1, result.country].filter(Boolean).join(', '); }
@@ -792,6 +830,7 @@ async function resolveUrlLocation() {
 }
 
 async function start() {
+  installFreshnessClock();
   installRefreshControl();
   initViewTabs();
   await installSourceTests();
@@ -805,7 +844,7 @@ async function start() {
     if (activeLocation) localStorage.setItem('weather-location', JSON.stringify(activeLocation));
   } catch (error) {
     document.querySelector('#location').textContent='Location unavailable';
-    document.querySelector('#updated').textContent=error.message;
+    setRefreshStatus(error.message);
     setDocumentTitle('Location unavailable');
     return;
   }
@@ -813,7 +852,7 @@ async function start() {
     try { activeLocation=JSON.parse(localStorage.getItem('weather-location')||'null'); } catch (_) { activeLocation=null; }
   }
   document.querySelector('#refresh').onclick=()=>load(activeLocation, {force: true}).catch(e=>alert(e.message));
-  load().catch(e=>{document.querySelector('#location').textContent='Forecast unavailable';document.querySelector('#updated').textContent=e.message;showSourceConfigAlert();});
+  load().catch(e=>{document.querySelector('#location').textContent='Forecast unavailable';setRefreshStatus(e.message);showSourceConfigAlert();});
 }
 
 start();
