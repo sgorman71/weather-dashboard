@@ -26,9 +26,6 @@ let sourceSettingsDirty = false;
 let forecastDataCache = null;
 let forecastDataLocationKey = null;
 let marineDataCache = null;
-let forecastFetchedAt = null;
-let pageRenderedAt = null;
-let freshnessTimer;
 const FAVORITES_KEY = 'weather-favorites';
 let radarMap;
 let radarLayer;
@@ -57,35 +54,9 @@ const refreshOptions = [
   { value: '12hr', label: '12 hours', ms: 12 * 60 * 60 * 1000 }
 ];
 let refreshTimer;
-function formatAge(timestamp, now = Date.now()) {
-  if (!Number.isFinite(timestamp)) return 'unknown';
-  const seconds = Math.max(0, Math.floor((now - timestamp) / 1000));
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.floor(seconds / 60);
-  const remainder = seconds % 60;
-  return remainder ? `${minutes}m ${remainder}s` : `${minutes}m`;
-}
-function renderFreshness() {
-  const now = Date.now();
-  const forecast = document.querySelector('#forecast-freshness');
-  const page = document.querySelector('#page-freshness');
-  if (forecast) {
-    forecast.textContent = `Forecast data: ${formatAge(forecastFetchedAt, now)} old`;
-    forecast.title = Number.isFinite(forecastFetchedAt) ? `Provider data: ${new Date(forecastFetchedAt).toLocaleString()}` : 'Provider data timestamp unavailable';
-  }
-  if (page) {
-    page.textContent = `Page: ${formatAge(pageRenderedAt, now)} old`;
-    page.title = Number.isFinite(pageRenderedAt) ? `Page rendered: ${new Date(pageRenderedAt).toLocaleString()}` : 'Page render timestamp unavailable';
-  }
-}
 function setRefreshStatus(message = '') {
   const status = document.querySelector('#refresh-status');
   if (status) status.textContent = message;
-}
-function installFreshnessClock() {
-  clearInterval(freshnessTimer);
-  renderFreshness();
-  freshnessTimer = setInterval(renderFreshness, 1000);
 }
 const windDirection = degrees => { if (!Number.isFinite(Number(degrees))) return ''; const dirs=['N','NNE','NE','ENE','E','ESE','SE','S','SSW','SW','WSW','W','WNW','NW','NNW']; return dirs[Math.round(Number(degrees)/22.5)%16]; };
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
@@ -219,18 +190,8 @@ function refreshWhenVisible() {
 }
 
 function installRefreshControl() {
-  const refresh = document.querySelector('#refresh');
-  if (!refresh) return;
-  let select = document.querySelector('#refresh-interval');
-  if (!select) {
-    select = document.createElement('select');
-    select.id = 'refresh-interval';
-    select.setAttribute('aria-label', 'Refresh interval');
-    select.title = 'Automatic refresh interval';
-    select.innerHTML = refreshOptions.map(option => `<option value="${option.value}">${option.label}</option>`).join('');
-    select.value = '1hr';
-    refresh.insertAdjacentElement('afterend', select);
-  }
+  const select = document.querySelector('#refresh-interval');
+  if (!select) return;
   if (!select.dataset.bound) {
     select.dataset.bound = 'true';
     select.addEventListener('change', () => scheduleRefresh(select.value));
@@ -766,9 +727,9 @@ async function load(location=activeLocation, options={}) {
     const provider = staleRemoved.replace(/ fallback$/, '');
     const urls = {'Open-Meteo':'https://open-meteo.com/', 'WeatherAPI.com':'https://www.weatherapi.com/', 'NOAA/NWS':'https://www.weather.gov/', 'Pirate Weather':'https://pirateweather.net/'};
     const url = urls[provider];
-    attribution.innerHTML = url ? `Weather data by <a href="${url}" target="_blank" rel="noreferrer">${escapeHtml(provider)}</a>${isFallback ? ' (fallback)' : ''}.` : `Weather data by ${escapeHtml(provider)}${isFallback ? ' (fallback)' : ''}.`;
+    const lastUpdated = Number.isFinite(Number(data.fetched_at)) ? ` Last updated ${new Date(Number(data.fetched_at) * 1000).toLocaleString()}.` : '';
+    attribution.innerHTML = url ? `Weather data by <a href="${url}" target="_blank" rel="noreferrer">${escapeHtml(provider)}</a>${isFallback ? ' (fallback)' : ''}.${lastUpdated}` : `Weather data by ${escapeHtml(provider)}${isFallback ? ' (fallback)' : ''}.${lastUpdated}`;
   }
-  forecastFetchedAt = Number(data.fetched_at) * 1000;
   const availableDays = d.time || [];
   const dayCards = availableDays.map((day,i)=>`<article class="day"><div class="date">${fmtDay(day)}</div><div class="temps"><span class="high">${Math.round(d.temperature_2m_max[i])}°</span><span class="divider">|</span><span class="low">${Math.round(d.temperature_2m_min[i])}°</span></div><div class="condition-icon">${weatherIconSvg(d.weather_code[i],true)}</div><div class="condition">${weatherText(d.weather_code[i])}</div><div class="precip"><img class="wu-small-icon" src="https://www.wunderground.com/wu-static/images/icons/rain-drop.0adb3d09.svg" alt="Precipitation"> ${d.precipitation_sum[i].toFixed(2)} in</div><div class="sun"><span><img class="wu-small-icon" src="https://www.wunderground.com/wu-static/images/icons/sunrise.315587f4.svg" alt="Sunrise"> ${fmtTime(d.sunrise[i])}</span><span><img class="wu-small-icon" src="https://www.wunderground.com/wu-static/images/icons/sunset.48c510d4.svg" alt="Sunset"> ${fmtTime(d.sunset[i])}</span></div></article>`);
   if (availableDays.length && availableDays.length < forecastDisplayDays) {
@@ -792,9 +753,7 @@ async function load(location=activeLocation, options={}) {
   const tideValues = h.time.map(time => marineByEpoch.get(new Date(time).getTime()));
   const usableTideSamples = marineHeights.filter(value => value != null && Number.isFinite(Number(value))).length;
   if (usableTideSamples >= 6 && tideValues.some(value => Number.isFinite(value))) addChart('Tide height', [{name:'Tide',legend:'Tide Height (ft)',color:'#3d78d4',unit:' ft',decimals:2,values:tideValues.map(value => Number.isFinite(value) ? value * 3.28084 : NaN)}],h,d);
-  pageRenderedAt = Date.now();
   setRefreshStatus('');
-  renderFreshness();
   if (!options.uiOnly) scheduleRefresh(document.querySelector('#refresh-interval')?.value || '1hr');
 }
 function resultLabel(result) { return [result.name, result.admin1, result.country].filter(Boolean).join(', '); }
@@ -838,7 +797,6 @@ async function resolveUrlLocation() {
 }
 
 async function start() {
-  installFreshnessClock();
   installRefreshControl();
   initViewTabs();
   await installSourceTests();
@@ -859,7 +817,6 @@ async function start() {
   if (!activeLocation) {
     try { activeLocation=JSON.parse(localStorage.getItem('weather-location')||'null'); } catch (_) { activeLocation=null; }
   }
-  document.querySelector('#refresh').onclick=()=>load(activeLocation).catch(e=>alert(e.message));
   load().catch(e=>{document.querySelector('#location').textContent='Forecast unavailable';setRefreshStatus(e.message);showSourceConfigAlert();});
 }
 
