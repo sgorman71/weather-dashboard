@@ -119,6 +119,7 @@ def fetch_open_meteo(location, now):
     payload["fetched_at"] = int(now)
     payload["stale"] = False
     payload["fallback"] = False
+    apply_current_day_condition(payload["daily"], payload["hourly"], location["timezone"], now)
     return payload
 
 
@@ -153,6 +154,33 @@ def local_timestamp(date_text, time_text, time_zone):
     format_string = "%Y-%m-%d %I:%M %p" if any(marker in str(time_text).upper() for marker in ("AM", "PM")) else "%Y-%m-%d %H:%M"
     parsed = datetime.strptime(f"{date_text} {time_text}", format_string)
     return parsed.replace(tzinfo=ZoneInfo(time_zone)).isoformat()
+
+
+def apply_current_day_condition(daily, hourly, timezone, now):
+    """Use the nearest local hourly condition for today's forecast card."""
+    today = datetime.fromtimestamp(now, ZoneInfo(timezone)).date().isoformat()
+    try:
+        daily_index = daily.get("time", []).index(today)
+    except ValueError:
+        return
+
+    current = datetime.fromtimestamp(now, ZoneInfo(timezone))
+    candidates = []
+    for index, value in enumerate(hourly.get("time", [])):
+        if value is None:
+            continue
+        try:
+            timestamp = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            if timestamp.tzinfo is None:
+                timestamp = timestamp.replace(tzinfo=ZoneInfo(timezone))
+            if timestamp.astimezone(ZoneInfo(timezone)).date().isoformat() == today:
+                code = hourly.get("weather_code", [])[index]
+                if code is not None:
+                    candidates.append((abs(timestamp - current), code))
+        except (IndexError, TypeError, ValueError):
+            continue
+    if candidates:
+        daily["weather_code"][daily_index] = min(candidates, key=lambda item: item[0])[1]
 
 
 def moon_phase_value(value):
@@ -206,6 +234,7 @@ def normalize_weatherapi(payload, location, now):
         daily["moonrise"].append(local_timestamp(date_text, astro.get("moonrise"), timezone))
         daily["moonset"].append(local_timestamp(date_text, astro.get("moonset"), timezone))
         daily["moon_phase"].append(moon_phase_value(astro.get("moon_phase")))
+    apply_current_day_condition(daily, hourly, timezone, now)
     return {
         "latitude": location["latitude"], "longitude": location["longitude"], "timezone": timezone,
         "location_name": location["name"], "source": "WeatherAPI.com",
@@ -288,6 +317,7 @@ def fetch_nws(location, now):
         daily["snowfall_sum"].append(0)
         daily["weather_code"].append(nws_code(items[len(items) // 2][0].get("shortForecast")))
         for key in ("sunrise", "sunset", "moonrise", "moonset", "moon_phase"): daily[key].append(None)
+    apply_current_day_condition(daily, hourly, timezone, now)
     return {"latitude": location["latitude"], "longitude": location["longitude"], "timezone": timezone, "location_name": location["name"], "source": "NOAA/NWS", "fetched_at": int(now), "stale": False, "fallback": True, "coverage_note": "NOAA/NWS hourly forecast: up to 7 days", "hourly": hourly, "daily": daily}
 
 
@@ -305,6 +335,7 @@ def fetch_pirate_weather(location, now):
     daily = {key: [] for key in ("time", "temperature_2m_max", "temperature_2m_min", "apparent_temperature_max", "apparent_temperature_min", "precipitation_sum", "snowfall_sum", "weather_code", "sunrise", "sunset", "moonrise", "moonset", "moon_phase")}
     for item in daily_data:
         daily["time"].append(datetime.fromtimestamp(item.get("time", 0), ZoneInfo(location["timezone"])).date().isoformat()); daily["temperature_2m_max"].append(item.get("temperatureHigh")); daily["temperature_2m_min"].append(item.get("temperatureLow")); daily["apparent_temperature_max"].append(item.get("apparentTemperatureHigh")); daily["apparent_temperature_min"].append(item.get("apparentTemperatureLow")); daily["precipitation_sum"].append(item.get("precipAccumulation") or 0); daily["snowfall_sum"].append(0); daily["weather_code"].append(nws_code(item.get("summary"))); daily["sunrise"].append(datetime.fromtimestamp(item["sunriseTime"], ZoneInfo(location["timezone"])).isoformat() if item.get("sunriseTime") else None); daily["sunset"].append(datetime.fromtimestamp(item["sunsetTime"], ZoneInfo(location["timezone"])).isoformat() if item.get("sunsetTime") else None); daily["moonrise"].append(None); daily["moonset"].append(None); daily["moon_phase"].append(item.get("moonPhase"))
+    apply_current_day_condition(daily, hourly, location["timezone"], now)
     return {"latitude": location["latitude"], "longitude": location["longitude"], "timezone": location["timezone"], "location_name": location["name"], "source": "Pirate Weather", "fetched_at": int(now), "stale": False, "fallback": True, "hourly": hourly, "daily": daily}
 
 
