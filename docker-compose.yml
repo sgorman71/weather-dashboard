@@ -7,7 +7,7 @@ services:
     ports:
       - "8787:8787"
     volumes:
-      - weather-dashboard-data:/data
+      - /volume2/docker/weather-dashboard:/data
     environment:
       WEATHER_LAT: "41.952"
       WEATHER_LON: "-70.654"
@@ -15,6 +15,3 @@ services:
       WEATHER_TZ: "America/New_York"
       WEATHERAPI_KEY: "${WEATHERAPI_KEY:-}"
     restart: unless-stopped
-
-volumes:
-  weather-dashboard-data:
