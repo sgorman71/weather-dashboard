@@ -182,13 +182,6 @@ function redrawForecast() {
   return load(activeLocation, {uiOnly: true});
 }
 
-function refreshWhenVisible() {
-  if (document.visibilityState !== 'visible' || !activeLocation) return;
-  redrawForecast().catch(error => {
-    setRefreshStatus(error.message);
-  });
-}
-
 function installRefreshControl() {
   const select = document.querySelector('#refresh-interval');
   if (!select) return;
@@ -801,8 +794,6 @@ async function start() {
   initViewTabs();
   await installSourceTests();
   installRadarControls();
-  document.addEventListener('visibilitychange', refreshWhenVisible);
-  window.addEventListener('focus', refreshWhenVisible);
   document.querySelector('#favorite-toggle')?.addEventListener('click', toggleCurrentFavorite);
   renderFavorites();
   try {

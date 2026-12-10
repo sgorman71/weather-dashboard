@@ -48,7 +48,7 @@ The service is configured with `restart: unless-stopped`.
 22. Verify configured keys appear only as masked dots, unconfigured required keys say `No key configured`, and no API key value is returned in the page or API response.
 23. Change a source order, enabled state, or key, save it, return to Forecast, and confirm the forecast cards and all charts regenerate. Confirm that unsaved source edits do not alter the active provider configuration or trigger a provider request.
 24. Restart or rebuild the container and confirm the Sources configuration remains present. If no enabled provider can return data on an initial load, confirm the app opens Sources with the source-configuration warning.
-25. Click Forecast after visiting each other tab and confirm the cards and every chart redraw without a provider request when the cached forecast is within the selected interval. Confirm that a missing forecast, saved source change, or forecast older than the selected interval requests data. Confirm the scheduled interval uses that same age check and focus changes only redraw the UI.
+25. Click Forecast after visiting each other tab and confirm the cards and every chart redraw without a provider request when the cached forecast is within the selected interval. Confirm that a missing forecast, saved source change, or forecast older than the selected interval requests data. Confirm the scheduled interval uses that same age check. Switch away from the browser tab and back before the timer is due and confirm that the forecast does not redraw or request data.
 
 ## Common problems
 

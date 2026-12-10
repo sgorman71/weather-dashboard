@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).parent
 STATIC = ROOT / "static"
-CACHE_SECONDS = 600
+CACHE_SECONDS = 15 * 60
 cache = {}
 marine_cache = {}
 SOURCE_DEFINITIONS = [
