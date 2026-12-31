@@ -140,3 +140,7 @@ Keep the existing mount at `/data` when upgrading. Switching from a bind mount t
 ## Version and license
 
 Version **1.0.0** is the project baseline. See the [changelog](CHANGELOG.md) and [Personal Use License](LICENSE.md). Weather feeds, maps, radar imagery and other third-party resources retain their own terms.
+
+## Container automation
+
+See the [container publication pilot](docs/OPERATIONS.md#container-publication-pilot) for validation, SHA-tagged builds and digest promotion. The image includes the personal-use license. Existing local Compose installations continue to build from source.

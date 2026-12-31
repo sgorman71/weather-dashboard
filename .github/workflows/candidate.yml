@@ -1,0 +1,104 @@
+name: Weather candidate
+on:
+  workflow_call:
+    inputs:
+      revision:
+        type: string
+        required: true
+      promote:
+        type: boolean
+        required: true
+    secrets:
+      deployment_token:
+        required: false
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      REVISION: ${{ inputs.revision }}
+      PACKAGE: ghcr.io/sgorman71/weather-dashboard
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.revision }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - name: Test application
+        run: |
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          python -m py_compile app.py
+          python -m unittest discover -s tests
+          for file in static/*.js; do node --check "$file"; done
+          docker compose config --quiet
+      - name: Build and exercise isolated image
+        run: |
+          docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$REVISION" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            -t "weather-test:$REVISION" .
+          docker run -d --name weather-check --network none --tmpfs /data "weather-test:$REVISION"
+          for attempt in {1..30}; do
+            if [[ "$(docker inspect -f '{{.State.Health.Status}}' weather-check)" == healthy ]]; then break; fi
+            sleep 2
+          done
+          test "$(docker inspect -f '{{.State.Health.Status}}' weather-check)" = healthy
+          docker exec -i weather-check python - <<'PY'
+          from urllib.request import urlopen
+          import json
+          from zoneinfo import ZoneInfo
+          ZoneInfo("America/New_York")
+          with urlopen("http://127.0.0.1:8787/api/sources", timeout=4) as response:
+              assert json.load(response)["sources"]
+          PY
+      - id: publish
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'sgorman71/weather-dashboard'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$PACKAGE:sha-$REVISION"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          if docker buildx imagetools inspect "$tag" > /dev/null 2> "$RUNNER_TEMP/inspect.err"; then
+            docker pull "$tag"
+            test "$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$tag")" = "$REVISION"
+            test "$(docker image inspect -f '{{.Id}}' "$tag")" = "$(docker image inspect -f '{{.Id}}' "weather-test:$REVISION")"
+          else
+            grep -Eqi 'not found|manifest unknown|name unknown' "$RUNNER_TEMP/inspect.err"
+            docker tag "weather-test:$REVISION" "$tag"
+            docker push "$tag"
+          fi
+          digest=$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}')
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          docker pull "$PACKAGE@$digest"
+          test "$(docker image inspect -f '{{.Id}}' "$PACKAGE@$digest")" = "$(docker image inspect -f '{{.Id}}' "weather-test:$REVISION")"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+  promote:
+    if: inputs.promote && github.ref == 'refs/heads/main' && github.event_name == 'push' && github.repository == 'sgorman71/weather-dashboard'
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Update isolated pilot manifest
+        env:
+          DEPLOYMENT_TOKEN: ${{ secrets.deployment_token }}
+          TARGET_BRANCH: pilot
+          REVISION: ${{ inputs.revision }}
+          DIGEST: ${{ needs.checks.outputs.digest }}
+        run: |
+          test -n "$DEPLOYMENT_TOKEN"
+          python3 scripts/promote.py

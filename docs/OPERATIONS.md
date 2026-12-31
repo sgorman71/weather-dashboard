@@ -80,3 +80,13 @@ Chart axes are intentionally data-aware. `chartAxis()` selects a readable tick i
 ## External-service notes
 
 This dashboard depends on public services at runtime. Configurable forecast providers are Open-Meteo, WeatherAPI.com, NOAA/NWS, and Pirate Weather; Open-Meteo also supplies marine data; RainViewer supplies radar metadata and tiles; OpenStreetMap supplies base tiles; and Leaflet is loaded from a CDN. WeatherAPI.com is requested for ten days when the account plan permits it, NOAA/NWS supplies up to seven days, and Pirate Weather supplies today plus the next seven days in its daily block. Responses shorter than ten days are insufficient for the preferred forecast and trigger the next enabled provider; the UI identifies both full-coverage failover and the no-full-coverage case. These services can change availability or response details, so preserve graceful failure behavior when modifying the integrations.
+
+## Container publication pilot
+
+The pilot-validation branch and pull requests test the dashboard without publishing. On the owner's main branch, the workflow enumerates each new commit, runs the application tests, checks Compose and builds for Linux AMD64. It starts the candidate without external networking, verifies the Docker health check and reads the local sources API. A failed candidate cannot advance the deployment.
+
+Successful main builds use a full commit tag under `ghcr.io/sgorman71/weather-dashboard`. Only first-parent revisions may advance the isolated pilot environment. Side-branch commits introduced by a merge are tested and built but their unmerged snapshots cannot replace the deployed application. Pushes over 256 commits or with rewritten main history require review.
+
+A separate promotion job uses the repository secret `DEPLOYMENT_TOKEN`. It checks the candidate against the recorded revision, validates the updated private Compose file and commits the digest using a conditional write. A publication or configuration update does not prove the service is running. Verify the live image and stored settings independently. The pilot does not change the public Compose volume or self-hosted installation commands.
+
+For a manual rollback, restore the earlier image digest in the environment manifest and leave the last promoted commit marker unchanged. Review data compatibility first. A newer successful build may supersede the rollback.
