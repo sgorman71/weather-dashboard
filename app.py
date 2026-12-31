@@ -340,6 +340,7 @@ def fetch_pirate_weather(location, now):
 
 
 SOURCE_FETCHERS = {"open-meteo": fetch_open_meteo, "weatherapi": fetch_weatherapi, "nws": fetch_nws, "pirate-weather": fetch_pirate_weather}
+REQUIRED_FORECAST_DAYS = 10
 
 
 def fetch_forecast(location=None, force=False):
@@ -350,21 +351,56 @@ def fetch_forecast(location=None, force=False):
     if cached and not force and now - cached["at"] < CACHE_SECONDS:
         return cached["data"]
     errors = []
+    best_short_payload = None
+    best_short_provider = None
+    best_short_days = 0
+    best_short_index = 0
+    short_provider = None
+    short_provider_days = 0
     providers = [(source, SOURCE_FETCHERS[source]) for source in source_order if source_settings[source]["enabled"]]
     for index, (source, provider) in enumerate(providers):
+        provider_name = next(item["name"] for item in SOURCE_DEFINITIONS if item["id"] == source)
         try:
             payload = provider(location, now)
-            provider_name = next(item["name"] for item in SOURCE_DEFINITIONS if item["id"] == source)
+            available_days = len(payload.get("daily", {}).get("time", []))
+            if available_days < REQUIRED_FORECAST_DAYS:
+                errors.append(f"{provider_name} returned only {available_days} forecast days; {REQUIRED_FORECAST_DAYS} required.")
+                if short_provider is None:
+                    short_provider = provider_name
+                    short_provider_days = available_days
+                if available_days > best_short_days:
+                    best_short_payload = payload
+                    best_short_provider = provider_name
+                    best_short_days = available_days
+                    best_short_index = index
+                continue
             payload["source"] = provider_name + (" fallback" if index else "")
+            if short_provider:
+                payload["coverage_fallback"] = {
+                    "rejected_provider": short_provider,
+                    "rejected_days": short_provider_days,
+                    "selected_provider": provider_name,
+                    "selected_days": available_days,
+                    "requested_days": REQUIRED_FORECAST_DAYS,
+                }
             cache[cache_key] = {"at": now, "data": payload}
             return payload
         except Exception as exc:
-            errors.append(str(exc))
+            errors.append(f"{provider_name}: {type(exc).__name__}")
+    if best_short_payload:
+        best_short_payload["source"] = best_short_provider + (" fallback" if best_short_index else "")
+        best_short_payload["coverage_fallback"] = {
+            "selected_provider": best_short_provider,
+            "selected_days": best_short_days,
+            "requested_days": REQUIRED_FORECAST_DAYS,
+        }
+        cache[cache_key] = {"at": now, "data": best_short_payload}
+        return best_short_payload
     if cached:
         payload = dict(cached["data"])
         payload["stale"] = True
         payload["source"] = f"{payload.get('source', 'Weather data')} (stale cache)"
-        payload["stale_reason"] = "Both fresh weather providers are currently unavailable."
+        payload["stale_reason"] = "No enabled provider returned a usable forecast."
         return payload
     raise RuntimeError("Fresh weather unavailable and no cached forecast exists. " + " | ".join(errors))
 

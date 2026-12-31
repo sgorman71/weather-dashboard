@@ -3,3 +3,8 @@ __pycache__/
 .DS_Store
 .env
 work/
+.env.*
+data/
+backups/
+source-settings.json
+source-settings.tmp

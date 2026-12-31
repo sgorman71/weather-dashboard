@@ -708,9 +708,14 @@ async function load(location=activeLocation, options={}) {
   if (document.querySelector('#radar-view')?.classList.contains('active') && locationKey(radarLocation) !== radarLocationKey) updateRadar(radarLocation);
   const dataStatus = document.querySelector('#data-status');
   if (dataStatus) {
-    dataStatus.hidden = !data.stale;
-    dataStatus.textContent = data.stale ? `Weather data is stale. Last updated ${new Date(data.fetched_at*1000).toLocaleString()}. Fresh providers are currently unavailable.` : '';
-    dataStatus.className = data.stale ? 'data-status stale' : 'data-status';
+    const coverage = data.coverage_fallback;
+    const staleMessage = data.stale ? `Weather data is stale. Last updated ${new Date(data.fetched_at*1000).toLocaleString()}. Fresh providers are currently unavailable.` : '';
+    const coverageMessage = coverage ? (coverage.selected_days >= coverage.requested_days
+      ? `${coverage.rejected_provider} returned only ${coverage.rejected_days} days; using ${coverage.selected_provider} for the full ${coverage.requested_days}-day forecast.`
+      : `No enabled provider returned the full ${coverage.requested_days}-day forecast; using ${coverage.selected_provider} with ${coverage.selected_days} days.`) : '';
+    dataStatus.hidden = !(staleMessage || coverageMessage);
+    dataStatus.textContent = staleMessage || coverageMessage;
+    dataStatus.className = `data-status${data.stale ? ' stale' : ''}${coverageMessage && !data.stale ? ' coverage-fallback' : ''}`;
   }
   document.querySelector('#source').textContent=`Source: ${data.source}${data.coverage_note ? ` — ${data.coverage_note}` : ''}`;
   const attribution = document.querySelector('#data-attribution');

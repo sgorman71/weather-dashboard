@@ -1,0 +1,29 @@
+name: Validate
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check application and provider selection
+        run: |
+          python -m py_compile app.py
+          python -m unittest discover -s tests
+          for file in static/*.js; do node --check "$file"; done
+      - name: Check Compose and smoke test with disposable storage
+        run: |
+          docker compose config --quiet
+          docker build -t weather-test .
+          docker run -d --name weather-check --tmpfs /data -p 127.0.0.1:8787:8787 weather-test
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 1 --max-time 3 http://localhost:8787/ -o /dev/null
+          curl -fsS http://localhost:8787/api/sources | python -c 'import sys,json; assert json.load(sys.stdin)["sources"]'
