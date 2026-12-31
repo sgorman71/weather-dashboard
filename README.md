@@ -2,6 +2,12 @@
 
 A self-hosted weather dashboard for a selected location. It presents a Weather Underground-inspired 10-day forecast using configurable public weather providers, with synchronized interactive charts, moon information, modeled tides where available, and a RainViewer radar view.
 
+<p align="center">
+  <a href="https://github.com/sgorman71/weather-dashboard/actions/workflows/ci.yml"><img alt="validate and publish status" src="https://img.shields.io/github/actions/workflow/status/sgorman71/weather-dashboard/ci.yml?branch=main&amp;label=validate%20and%20publish"></a>
+  <a href="https://github.com/sgorman71/weather-dashboard/pkgs/container/weather-dashboard"><img alt="image GHCR" src="https://img.shields.io/badge/image-GHCR-007ec6"></a>
+  <a href="LICENSE.md"><img alt="license Personal Use" src="https://img.shields.io/badge/license-Personal%20Use-5555aa"></a>
+</p>
+
 The project is intentionally local and personal-use oriented. Open-Meteo is the primary forecast source by default; WeatherAPI.com, NOAA/NWS, and Pirate Weather can be enabled and reordered in the Sources tab. The first enabled provider is primary and later enabled providers are fallbacks.
 
 ## Screenshots
