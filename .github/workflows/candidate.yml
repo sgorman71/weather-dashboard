@@ -93,10 +93,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Update isolated pilot manifest
+      - name: Update production manifest
         env:
           DEPLOYMENT_TOKEN: ${{ secrets.deployment_token }}
-          TARGET_BRANCH: pilot
+          TARGET_BRANCH: main
           REVISION: ${{ inputs.revision }}
           DIGEST: ${{ needs.checks.outputs.digest }}
         run: |

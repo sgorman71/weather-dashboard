@@ -143,4 +143,4 @@ Version **1.0.0** is the project baseline. See the [changelog](CHANGELOG.md) and
 
 ## Container automation
 
-See the [container publication pilot](docs/OPERATIONS.md#container-publication-pilot) for validation, SHA-tagged builds and digest promotion. The image includes the personal-use license. Existing local Compose installations continue to build from source.
+See the [container publication guide](docs/OPERATIONS.md#container-publication) for validation, SHA-tagged builds and digest promotion. The image includes the personal-use license. Existing local Compose installations continue to build from source.
