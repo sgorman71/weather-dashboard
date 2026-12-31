@@ -2,7 +2,7 @@
 
 ## Runtime
 
-The application is a single Python standard-library HTTP server inside a Python 3.12 slim container. `app.py` serves the static front end and exposes small JSON endpoints. There is no database, build system, or frontend framework; provider settings and keys are stored as JSON on the local Docker data volume.
+The application is a single Python standard-library HTTP server inside a Python 3.15 slim container. `app.py` serves the static front end and exposes small JSON endpoints. There is no database, build system, or frontend framework; provider settings and keys are stored as JSON on the local Docker data volume.
 
 ```text
 Browser
