@@ -90,3 +90,7 @@ Successful main builds use a full commit tag under `ghcr.io/sgorman71/weather-da
 A separate promotion job uses the repository secret `DEPLOYMENT_TOKEN`. It checks the candidate against the recorded revision, validates the updated private Compose file and commits the digest using a conditional write. A publication or configuration update does not prove the service is running. Verify the live image and stored settings independently. The pilot does not change the public Compose volume or self-hosted installation commands.
 
 For a manual rollback, restore the earlier image digest in the environment manifest and leave the last promoted commit marker unchanged. Review data compatibility first. A newer successful build may supersede the rollback.
+
+### Verify the published image
+
+Inspect the candidate's source revision label and the pulled image's repository digests. Compare the expected registry digest to a repository digest, not to the local image ID. After a replacement, check the health status, homepage and provider order. A successful image pull alone does not confirm that the application is ready.
